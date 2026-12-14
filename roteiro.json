@@ -1,4 +1,16 @@
 {
-  "titulo": "Roteiro Região dos Lagos",
-  "locais": []
+  "titulo": "Roteiro",
+  "locais": [
+    {
+      "id": "casa-01",
+      "ordem": 1,
+      "nome": "Casa com piscina",
+      "latitude": -22.94830556,
+      "longitude": -42.09844444,
+      "categoria": "Hospedagem",
+      "descricao": "Rua Esperança, 182 — Arraial do Cabo, RJ, 28930-000",
+      "icone": "casa-piscina",
+      "pendente": false
+    }
+  ]
 }
