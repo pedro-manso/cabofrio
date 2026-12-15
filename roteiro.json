@@ -379,6 +379,50 @@
       "longitude": -42.030951,
       "icone": "rest-contemporanea",
       "flag": "restaurantes"
+    },
+    {
+      "id": "rest-quiosque-andrea",
+      "nome": "Quiosque da Andréa",
+      "cidade": "Monte Alto — Arraial do Cabo",
+      "culinaria": "Frutos do mar",
+      "preco": "R$ 40–160",
+      "latitude": -22.943049,
+      "longitude": -42.114413,
+      "icone": "rest-mar",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-quiosque-caranguejo",
+      "nome": "Quiosque do Caranguejo Monte Alto",
+      "cidade": "Monte Alto — Arraial do Cabo",
+      "culinaria": "Peixes e frutos do mar",
+      "preco": "R$ 40–160",
+      "latitude": -22.9473,
+      "longitude": -42.114668,
+      "icone": "rest-mar",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-point-lagoa",
+      "nome": "Point da Lagoa",
+      "cidade": "Monte Alto — Arraial do Cabo",
+      "culinaria": "Brasileira e petiscos",
+      "preco": "R$ 40–100",
+      "latitude": -22.943049,
+      "longitude": -42.114413,
+      "icone": "rest-brasileira",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-santos-burguer",
+      "nome": "Santos Burguer",
+      "cidade": "Monte Alto — Arraial do Cabo",
+      "culinaria": "Hamburgueria artesanal",
+      "preco": "R$ 20–40",
+      "latitude": -22.945337,
+      "longitude": -42.112693,
+      "icone": "rest-burger",
+      "flag": "restaurantes"
     }
   ]
 }
