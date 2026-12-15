@@ -27,3 +27,6 @@ Atualize Code.gs e a implantação existente. A busca que alimenta o mapa usa Ge
 
 ## V1.43 — Responsáveis por item
 A resposta autenticada de load/save/add inclui carriers (nomes com TRUE) apenas para os itens de Deixa que eu levo, inclusive itens adicionais. As respostas da Lista de compras continuam anônimas para os demais participantes. O front exibe uma etiqueta por responsável confirmado, inclusive quando há mais de um, sem exclusividade. Rascunhos não contam até o envio ser confirmado. Cancelamentos removem a etiqueta após a confirmação. Nenhuma alteração de estrutura da planilha é necessária. Atualize Code.gs e a implantação existente para que os nomes sejam retornados; a versão antiga mantém a contagem como fallback.
+
+## V1.45 — Diagnóstico Geoapify
+Atualize Code.gs no editor e execute diagnosticarGeoapify_ como proprietário para autorizar UrlFetchApp e testar a chave, sem gravar sugestões nem imprimir credenciais. Depois edite a implantação existente e selecione Nova versão. A chamada usa parâmetros codificados explicitamente e mensagens de erro sanitizadas. Em HTTP 401/403, confira a chave GEOAPIFY_API_KEY e as restrições de IP/referrer/origin no Geoapify; a chamada sai do servidor Apps Script, não do GitHub Pages. Consulte https://myprojects.geoapify.com/help/api-keys/. Não publique a chave.
