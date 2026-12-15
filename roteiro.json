@@ -178,13 +178,13 @@
       "ordem": "05",
       "id": "barco-gorila",
       "nome": "Pedra do Perfil do Gorila",
-      "latitude": null,
-      "longitude": null,
+      "latitude": -22.99638888888889,
+      "longitude": -42.01305555555555,
       "atividade": "Panorâmico",
       "icone": "gorila",
       "flag": "barco",
       "papel": "STOP",
-      "pendente": true
+      "pendente": false
     },
     {
       "ordem": "06",
