@@ -424,5 +424,34 @@
       "icone": "rest-burger",
       "flag": "restaurantes"
     }
+  ],
+  "mercearias": [
+    {
+      "id": "mercearia-assai",
+      "nome": "Assaí Atacadista",
+      "cidade": "Cabo Frio",
+      "latitude": -22.8876454,
+      "longitude": -42.0519472,
+      "icone": "mercearia",
+      "flag": "mercearias"
+    },
+    {
+      "id": "mercearia-extra",
+      "nome": "Extra Market",
+      "cidade": "Cabo Frio",
+      "latitude": -22.888527,
+      "longitude": -42.03109,
+      "icone": "mercearia",
+      "flag": "mercearias"
+    },
+    {
+      "id": "mercearia-super-fricarnes",
+      "nome": "Super Fricarnes Supermercado",
+      "cidade": "Arraial do Cabo",
+      "latitude": -22.9653246,
+      "longitude": -42.0270262,
+      "icone": "mercearia",
+      "flag": "mercearias"
+    }
   ]
 }
