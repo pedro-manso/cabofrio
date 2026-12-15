@@ -268,5 +268,117 @@
       "flag": "barco",
       "papel": "END"
     }
+  ],
+  "restaurantes": [
+    {
+      "id": "rest-mar-restaurante",
+      "nome": "Mar Restaurante",
+      "cidade": "Cabo Frio",
+      "culinaria": "Frutos do mar",
+      "preco": "R$ 80–180",
+      "latitude": -22.875869,
+      "longitude": -42.014858,
+      "icone": "rest-mar",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-samuele",
+      "nome": "Samuele Ristorante",
+      "cidade": "Cabo Frio",
+      "culinaria": "Italiana",
+      "preco": "R$ 60–140",
+      "latitude": -22.885931,
+      "longitude": -42.043308,
+      "icone": "rest-italiana",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-iconiko",
+      "nome": "Iconiko",
+      "cidade": "Cabo Frio",
+      "culinaria": "Japonesa",
+      "preco": "R$ 140–200",
+      "latitude": -22.878913,
+      "longitude": -42.008278,
+      "icone": "rest-japonesa",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-kento",
+      "nome": "Kentô",
+      "cidade": "Cabo Frio",
+      "culinaria": "Japonesa",
+      "preco": "R$ 120–180",
+      "latitude": -22.875422,
+      "longitude": -42.012497,
+      "icone": "rest-japonesa",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-ancho-faca",
+      "nome": "Ancho & Faca",
+      "cidade": "Cabo Frio",
+      "culinaria": "Parrilla argentina",
+      "preco": "R$ 100–200",
+      "latitude": -22.880126,
+      "longitude": -42.035682,
+      "icone": "rest-carnes",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-arcos-canal",
+      "nome": "Arcos do Canal",
+      "cidade": "Cabo Frio",
+      "culinaria": "Mediterrânea",
+      "preco": "R$ 100–200",
+      "latitude": -22.876453,
+      "longitude": -42.007602,
+      "icone": "rest-mediterranea",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-pimenta-rosa",
+      "nome": "Pimenta Rosa",
+      "cidade": "Arraial do Cabo",
+      "culinaria": "Frutos do mar",
+      "preco": "R$ 60–160",
+      "latitude": -22.967971,
+      "longitude": -42.021521,
+      "icone": "rest-mar",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-pizza-mari",
+      "nome": "Pizza da Mari",
+      "cidade": "Arraial do Cabo",
+      "culinaria": "Italiana e pizzaria",
+      "preco": "R$ 40–120",
+      "latitude": -22.972398,
+      "longitude": -42.028907,
+      "icone": "rest-pizza",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-container-steak",
+      "nome": "Container Steak Bar",
+      "cidade": "Arraial do Cabo",
+      "culinaria": "Carnes e churrasco",
+      "preco": "R$ 60–120",
+      "latitude": -22.969618,
+      "longitude": -42.031178,
+      "icone": "rest-carnes",
+      "flag": "restaurantes"
+    },
+    {
+      "id": "rest-sol-cozinha",
+      "nome": "Sol na Cozinha",
+      "cidade": "Arraial do Cabo",
+      "culinaria": "Contemporânea",
+      "preco": "R$ 90–180",
+      "latitude": -22.973565,
+      "longitude": -42.030951,
+      "icone": "rest-contemporanea",
+      "flag": "restaurantes"
+    }
   ]
 }
