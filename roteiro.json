@@ -10,7 +10,123 @@
       "categoria": "Hospedagem",
       "descricao": "Rua Esperança, 182 — Arraial do Cabo, RJ, 28930-000",
       "icone": "casa-piscina",
-      "pendente": false
+      "pendente": false,
+      "nivel": "principal"
+    },
+    {
+      "id": "praia-quintal",
+      "nome": "Praia Quintal de Casa",
+      "latitude": -22.951338,
+      "longitude": -42.098908,
+      "categoria": "Praia",
+      "descricao": "Praia próxima à hospedagem, no ponto informado.",
+      "icone": "praia",
+      "nivel": "principal",
+      "links": [],
+      "ordem": 2
+    },
+    {
+      "id": "praia-grande",
+      "nome": "Praia Grande",
+      "latitude": -22.971694,
+      "longitude": -42.031336,
+      "categoria": "Praia",
+      "descricao": "Boa infraestrutura, quiosques e pôr do sol privilegiado. Ponto selecionado na orla urbana.",
+      "icone": "praia",
+      "nivel": "principal",
+      "links": [
+        {
+          "nome": "TikTok",
+          "url": "https://vt.tiktok.com/ZSGD2TMjN/"
+        }
+      ],
+      "ordem": 3
+    },
+    {
+      "id": "prainhas-pontal",
+      "nome": "Prainhas do Pontal do Atalaia",
+      "latitude": -22.98844,
+      "longitude": -42.01185,
+      "categoria": "Praia",
+      "descricao": "Águas cristalinas, areia branca e a famosa escadaria.",
+      "icone": "praia",
+      "nivel": "principal",
+      "links": [
+        {
+          "nome": "TikTok",
+          "url": "https://vt.tiktok.com/ZSGD2EQn1/"
+        }
+      ],
+      "ordem": 4
+    },
+    {
+      "id": "praia-forno",
+      "nome": "Praia do Forno",
+      "latitude": -22.965425,
+      "longitude": -42.015019,
+      "categoria": "Praia",
+      "descricao": "Enseada cercada pela vegetação, com acesso por trilha ou barco.",
+      "icone": "praia",
+      "nivel": "principal",
+      "links": [
+        {
+          "nome": "TikTok 1",
+          "url": "https://vt.tiktok.com/ZSGDjFNvy/"
+        },
+        {
+          "nome": "TikTok 2",
+          "url": "https://vt.tiktok.com/ZSGDjuuEF/"
+        }
+      ],
+      "ordem": 5
+    },
+    {
+      "id": "escadaria-pontal",
+      "nome": "Acesso à escadaria do Pontal do Atalaia",
+      "latitude": -22.9895,
+      "longitude": -42.01491,
+      "categoria": "Acesso",
+      "descricao": "Ponto de acesso à escadaria das Prainhas.",
+      "icone": "escadaria",
+      "nivel": "secundario",
+      "relacionado": "prainhas-pontal",
+      "ordem": 6
+    },
+    {
+      "id": "trilha-forno",
+      "nome": "Entrada da trilha da Praia do Forno",
+      "latitude": -22.968923,
+      "longitude": -42.018632,
+      "categoria": "Trilha",
+      "descricao": "Ponto de entrada da trilha de acesso à Praia do Forno.",
+      "icone": "trilha",
+      "nivel": "secundario",
+      "relacionado": "praia-forno",
+      "ordem": 7
+    },
+    {
+      "id": "mirante-forno",
+      "nome": "Mirante da Praia do Forno",
+      "latitude": -22.968927,
+      "longitude": -42.015955,
+      "categoria": "Mirante",
+      "descricao": "Ponto de observação da Praia do Forno.",
+      "icone": "mirante",
+      "nivel": "secundario",
+      "relacionado": "praia-forno",
+      "ordem": 8
+    },
+    {
+      "id": "mirante-por-do-sol",
+      "nome": "Mirante do Pôr do Sol – Pontal do Atalaia",
+      "latitude": -22.981518,
+      "longitude": -42.029153,
+      "categoria": "Mirante",
+      "descricao": "Ponto de observação do pôr do sol no Pontal do Atalaia.",
+      "icone": "por-do-sol",
+      "nivel": "secundario",
+      "relacionado": "prainhas-pontal",
+      "ordem": 9
     }
   ]
 }
