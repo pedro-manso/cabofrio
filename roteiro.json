@@ -201,13 +201,13 @@
       "ordem": "07",
       "id": "barco-meteorito",
       "nome": "Pedra do Impacto do Meteorito",
-      "latitude": null,
-      "longitude": null,
+      "latitude": -23.003888888888888,
+      "longitude": -42.00833333333333,
       "atividade": "Panorâmico",
       "icone": "meteorito",
       "flag": "barco",
       "papel": "STOP",
-      "pendente": true
+      "pendente": false
     },
     {
       "ordem": "08",
