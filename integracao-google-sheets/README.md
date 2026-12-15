@@ -1,4 +1,4 @@
-# Entre Lagos V1.29 — Lista de compras
+# Entre Lagos V1.30 — Lista de compras
 
 Planilha privada existente: Compras (106 itens e 8 colunas de booleanos) e Envios compras (auditoria). Preserve as abas Respostas e Resultados do checklist anterior. A planilha permanece privada.
 
@@ -12,3 +12,6 @@ Identificação por nome e código compartilhado, não autenticação individual
 
 ## Atualização V1.29
 A aba privada Itens adicionais contém as colunas ID, Tipo, Produto e os oito participantes; a linha extra-games corresponde a Jogos de tabuleiro. Preserve Compras e Envios compras. As sugestões de compras são criadas com voto TRUE do autor; os novos compromissos também são criados com TRUE. Nomes duplicados dentro do mesmo tipo (ignorando caixa e acentos) reaproveitam o item. Sugestões são opcionais e não alteram a exigência de responder às nove categorias originais. Limite de 200 itens adicionais, 90 caracteres por nome. Para habilitar: substituir Code.gs pelo atualizado, salvar e editar a implantação existente > Nova versão > Implantar. Não mudar a URL /exec nem as propriedades. O site mantém os itens originais funcionais com a versão antiga; campos novos e Jogos de tabuleiro ficam bloqueados até a resposta da nova versão.
+
+## V1.30 — Objetivos
+Roteiro inicia recolhido. Lista de compras exige pelo menos uma resposta registrada em cada uma das nove categorias originais. Eu levo exige pelo menos um compromisso TRUE, inclusive itens adicionais; não há exclusividade por produto. Sugerir roteiro é uma autodeclaração do envio de sugestão no WhatsApp, armazenada nas propriedades privadas do projeto por participante (ROUTE_SUGGESTED_0 a ROUTE_SUGGESTED_7). Não há acesso ao WhatsApp. Para ativar esse terceiro objetivo, substitua Code.gs e atualize a implantação existente (Nova versão). A URL e o código do grupo não mudam. As demais funções continuam compatíveis com a implantação anterior.
