@@ -269,6 +269,135 @@
       "papel": "END"
     }
   ],
+  "barco2": [
+    {
+      "ordem": "01",
+      "id": "barco-marina",
+      "nome": "Praia dos Anjos – embarque",
+      "latitude": -22.969141,
+      "longitude": -42.018501,
+      "atividade": "Embarque na Praia dos Anjos (marina de referência; píer a confirmar)",
+      "icone": "marina",
+      "flag": "barco",
+      "papel": "START"
+    },
+    {
+      "ordem": "02",
+      "id": "barco-farol",
+      "nome": "Praia da Ilha do Farol",
+      "latitude": -23.001776,
+      "longitude": -42.004107,
+      "atividade": "Visita à Ilha do Farol",
+      "icone": "praia",
+      "flag": "barco",
+      "papel": "STOP"
+    },
+    {
+      "ordem": "03",
+      "id": "barco-fenda",
+      "nome": "Fenda de Nossa Senhora",
+      "latitude": -23.000334,
+      "longitude": -42.012127,
+      "atividade": "Panorâmico para fotos",
+      "icone": "fenda",
+      "flag": "barco",
+      "papel": "STOP"
+    },
+    {
+      "ordem": "04",
+      "id": "barco-gorila",
+      "nome": "Pedra do Perfil do Gorila",
+      "latitude": -22.99638888888889,
+      "longitude": -42.01305555555555,
+      "atividade": "Panorâmico para fotos",
+      "icone": "gorila",
+      "flag": "barco",
+      "papel": "STOP",
+      "pendente": false
+    },
+    {
+      "ordem": "05",
+      "id": "barco-gruta-azul",
+      "nome": "Gruta Azul",
+      "latitude": -23.00714,
+      "longitude": -42.008036,
+      "atividade": "Panorâmico para fotos",
+      "icone": "gruta",
+      "flag": "barco",
+      "papel": "STOP"
+    },
+    {
+      "ordem": "05.1",
+      "id": "barco-meteorito",
+      "nome": "Pedra do Impacto do Meteorito",
+      "latitude": -23.003888888888888,
+      "longitude": -42.00833333333333,
+      "atividade": "Panorâmico para fotos",
+      "icone": "meteorito",
+      "flag": "barco",
+      "papel": "STOP",
+      "pendente": false
+    },
+    {
+      "ordem": "06",
+      "id": "barco2-mar-aberto",
+      "nome": "Percurso em mar aberto",
+      "latitude": -23.013,
+      "longitude": -42.014,
+      "atividade": "Panorâmica para fotos · ponto ilustrativo, sem posição fixa",
+      "icone": "mirante",
+      "flag": "barco",
+      "papel": "STOP"
+    },
+    {
+      "ordem": "07",
+      "id": "prainhas-pontal",
+      "nome": "Prainhas do Pontal do Atalaia",
+      "latitude": -22.9884,
+      "longitude": -42.013,
+      "atividade": "Desembarque condicionado à autorização da Marinha do Brasil",
+      "icone": "praia",
+      "flag": "barco",
+      "papel": "STOP",
+      "localId": "prainhas-pontal"
+    },
+    {
+      "ordem": "07.1",
+      "id": "barco-gruta-amor",
+      "nome": "Gruta do Amor",
+      "latitude": -22.9863,
+      "longitude": -42.00976,
+      "atividade": "Atrativo das Prainhas · visita condicionada ao desembarque",
+      "icone": "gruta-amor",
+      "flag": "barco",
+      "papel": "STOP",
+      "navegar": false
+    },
+    {
+      "ordem": "07.2",
+      "id": "escadaria-pontal",
+      "nome": "Escadaria do Atalaia",
+      "latitude": -22.98964,
+      "longitude": -42.01412,
+      "atividade": "Atrativo das Prainhas · visita condicionada ao desembarque",
+      "icone": "escadaria",
+      "flag": "barco",
+      "papel": "STOP",
+      "localId": "escadaria-pontal",
+      "navegar": false
+    },
+    {
+      "ordem": "08",
+      "id": "barco-forno",
+      "nome": "Enseada do Forno",
+      "latitude": -22.9665,
+      "longitude": -42.0125,
+      "atividade": "Mergulho livre · última parada informada",
+      "icone": "mergulho",
+      "flag": "barco",
+      "papel": "END"
+    }
+  ],
   "restaurantes": [
     {
       "id": "rest-mar-restaurante",
