@@ -30,3 +30,7 @@ A resposta autenticada de load/save/add inclui carriers (nomes com TRUE) apenas 
 
 ## V1.45 — Diagnóstico Geoapify
 Atualize Code.gs no editor e execute diagnosticarGeoapify_ como proprietário para autorizar UrlFetchApp e testar a chave, sem gravar sugestões nem imprimir credenciais. Depois edite a implantação existente e selecione Nova versão. A chamada usa parâmetros codificados explicitamente e mensagens de erro sanitizadas. Em HTTP 401/403, confira a chave GEOAPIFY_API_KEY e as restrições de IP/referrer/origin no Geoapify; a chamada sai do servidor Apps Script, não do GitHub Pages. Consulte https://myprojects.geoapify.com/help/api-keys/. Não publique a chave.
+
+## Perfil CONVIDADE (somente leitura)
+
+O site oferece o avatar CONVIDADE sem código. Depois de substituir `Code.gs` no projeto Apps Script existente, salve e use **Implantar > Gerenciar implantações > Editar > Nova versão > Implantar**, mantendo a URL `/exec` atual. Não recrie as abas nem altere o código do grupo. O acesso sem código disponibiliza as mesmas consultas de compras (totais agregados), compromissos (nomes de quem leva), sugestões de roteiro e ranking. A coluna de voto individual não é retornada para CONVIDADE, e o perfil não é incluído no ranking nem nas abas. Todos os endpoints de escrita continuam exigindo um participante válido e o código do grupo. Quem possui o link poderá consultar esses dados sem código.
