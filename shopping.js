@@ -120,6 +120,54 @@ window.addEventListener('message',e=>{const d=e.data;if(!configured||!validOrigi
 function rpc(action,extra={},timeout=30000){return new Promise((resolve,reject)=>{if(!canWrite()&&!(isGuest()&&guestReadActions.has(action)))return reject(Error('Perfil somente leitura.'));if(!peer||!ready)return reject(Error('Conexão ainda não disponível.'));if(pending)return reject(Error('Já existe uma operação em andamento.'));const id=++seq;pending={id,action,resolve,reject,timer:setTimeout(()=>failPending('Sem confirmação da planilha. Tente novamente.'),timeout)};syncOperationLoading();peer.postMessage({kind:'el-shopping-request',nonce,requestId:id,action,member,code,...extra},peerOrigin);});}
 async function load(interactive=true){if(!configured||!member||busy||pending)return;const initial=!confirmed;busy=true;readSyncActive=true;passiveRefresh=!interactive;reviewNotice='';retry.hidden=true;bringRetry.hidden=true;updateControls();say(isGuest()?'Consultando os dados do grupo…':'Consultando suas respostas e os votos do grupo…');if(reviewPanel.open)renderReview();try{const r=await readWithRetry('load',rpc,ensureReadBridge);readSyncActive=false;const p=applyState(r,initial);if(initial||!routeGoalReady)routeGoalStatus.textContent=routeHint();if(initial||interactive)say(contributionText(p));render();renderBring();}catch(e){readSyncActive=false;setSyncError(e);reportLoadError(mapSyncError);}finally{busy=false;readSyncActive=false;passiveRefresh=false;updateControls();if(reviewPanel.open)renderReview();if(confirmed){await updateOutbox();if(outboxRows.length&&!syncAuthFailed)void drainOutbox(false);}}}
 async function save(){if(!canWrite()||!confirmed||busy||!configured||!Object.keys(draft).length)return;busy=true;retry.hidden=true;updateControls();say('Registrando na sua coluna…');saveId=saveId||crypto.randomUUID();try{const result=await durableWrite('save',{submissionId:saveId,changes:{...draft}});const p=applyState(result);draft={};saveId='';say('Respostas registradas! '+contributionText(p));render();renderBring();}catch(e){if(e.savedLocally){draft={};saveId='';render();say(e.message);}else{say(e.message+' Suas escolhas continuam no rascunho.');retry.hidden=false;}}finally{busy=false;updateControls();}}
+
+// Despesas: a fonte financeira ainda será integrada. Sem lançamentos fictícios.
+const expensesPanel=$('expensesPanel'),expensesLaunch=$('expensesLaunch'),expenseDebts=[];
+let expensesAfterIdentity=false;
+const expenseColors=['#557e76','#9b644a','#587e94','#596b52','#b46e66','#78956b','#9e7760','#597989'];
+const expenseMoney=new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
+function calculateExpenseOverview(viewer,members,debts){
+  const identified=members.includes(viewer),rows=members.filter(name=>name!==viewer).map((name,index)=>({name,index,receivable:identified?0:null,owed:identified?0:null,net:identified?0:null}));
+  if(!identified)return {identified,rows,totalOwed:null,totalReceivable:null};
+  const byName=new Map(rows.map(row=>[row.name,row]));
+  for(const entry of debts){
+    if(!entry||!members.includes(entry.debtor)||!members.includes(entry.creditor)||entry.debtor===entry.creditor||!Number.isSafeInteger(entry.cents)||entry.cents<=0)continue;
+    if(entry.creditor===viewer){const row=byName.get(entry.debtor);row.receivable+=entry.cents;}
+    if(entry.debtor===viewer){const row=byName.get(entry.creditor);row.owed+=entry.cents;}
+  }
+  let totalOwed=0,totalReceivable=0;
+  for(const row of rows){row.net=row.receivable-row.owed;totalOwed+=row.owed;totalReceivable+=row.receivable;}
+  rows.sort((a,b)=>b.receivable-a.receivable||a.index-b.index);
+  return {identified,rows,totalOwed,totalReceivable};
+}
+function expenseFirstName(name){const first=name.trim().split(/\s+/)[0];return first==='Joao'?'João':first;}
+function expenseInitials(name){const parts=name.trim().split(/\s+/),letters=parts.length>1?parts[0][0]+parts[1][0]:Array.from(parts[0]).slice(0,2).join('');return letters.toLocaleUpperCase('pt-BR');}
+function expenseAmount(cents,net=false){return cents===null?'—':(net&&cents>0?'+':'')+expenseMoney.format(cents/100);}
+function expenseDetail(label,cents,cls){const line=node('div',undefined,'expense-detail-line');line.append(node('span',label,'expense-detail-label'),node('strong',expenseAmount(cents),'expense-detail-amount '+cls));return line;}
+function renderExpenses(){
+  const overview=calculateExpenseOverview(member,people,expenseDebts),list=$('expensesMembers');
+  $('expensesTotalOwed').textContent=expenseAmount(overview.totalOwed);
+  $('expensesTotalReceivable').textContent=expenseAmount(overview.totalReceivable);
+  $('expensesStatus').textContent=overview.identified?expenseFirstName(member)+' · Sem lançamentos financeiros integrados.':'Somente membros identificados têm saldos individuais.';
+  list.replaceChildren();
+  for(const item of overview.rows){
+    const row=node('li',undefined,'expense-member-row'),net=node('strong',expenseAmount(item.net,true),'expense-member-net');
+    net.setAttribute('aria-label','Saldo líquido: '+expenseAmount(item.net,true));
+    const person=node('div',undefined,'expense-member-person'),avatar=node('span',expenseInitials(item.name),'expense-member-avatar');
+    avatar.setAttribute('aria-hidden','true');avatar.style.setProperty('--member-color',expenseColors[people.indexOf(item.name)]||'#557e76');
+    person.append(avatar,node('span',expenseFirstName(item.name),'expense-member-name'));
+    const details=node('div',undefined,'expense-member-details');
+    details.append(expenseDetail('Valor devido a você:',item.receivable,'expense-positive'),expenseDetail('Você deve:',item.owed,'expense-negative'));
+    row.append(net,person,details);list.append(row);
+  }
+}
+function openExpenses(){
+  if(!member){expensesAfterIdentity=true;if(!dialog.open)identify();return;}
+  renderExpenses();
+  if(!expensesPanel.open){openContentModal(expensesPanel);expensesLaunch.setAttribute('aria-expanded','true');}
+}
+expensesLaunch.onclick=openExpenses;$('expensesClose').onclick=()=>expensesPanel.close();expensesPanel.addEventListener('close',()=>expensesLaunch.setAttribute('aria-expanded','false'));
+
 function openShopping(){if(!member){openAfterIdentity=true;identify();return;}if(!panel.open){openContentModal(panel);launch.setAttribute('aria-expanded','true');}}
 launch.onclick=openShopping;$('shoppingClose').onclick=()=>panel.close();panel.addEventListener('close',()=>launch.setAttribute('aria-expanded','false'));
 const identityMobile=window.matchMedia('(max-width:700px)');
@@ -144,7 +192,7 @@ function syncIdentityCode(){const guest=document.querySelector('input[name="shop
 for(const input of document.querySelectorAll('input[name="shoppingPerson"]'))input.addEventListener('change',syncIdentityCode);
 function identify(){if(busy)return;if((Object.keys(draft).length||Object.keys(bringDraft).length||$('suggestName').value.trim()||$('bringExtraName').value.trim())&&!window.confirm('Descartar alterações ainda não enviadas e trocar de pessoa?'))return;document.querySelectorAll('input[name="shoppingPerson"]').forEach(input=>{input.checked=input.value===member;});$('shoppingCode').value='';syncIdentityCode();$('shoppingCancel').hidden=!member;openIdentityDialog();}
 $('shoppingCancel').onclick=()=>{if(member)dialog.close();};dialog.addEventListener('cancel',e=>{if(!member)e.preventDefault();});$('shoppingChange').onclick=identify;
-$('shoppingIdentify').addEventListener('submit',e=>{e.preventDefault();const next=document.querySelector('input[name="shoppingPerson"]:checked')?.value||'';if(!people.includes(next)&&next!==GUEST)return;member=next;code=isGuest()?'':$('shoppingCode').value;document.body.classList.toggle('guest-mode',isGuest());$('goalRoute').querySelector('.goal-label').textContent=isGuest()?'Ver sugestões':'Sugerir roteiro';$('goalReview').querySelector('.goal-label').textContent=isGuest()?'Sugestões do grupo':'Avaliar sugestões';$('reviewTitle').textContent=isGuest()?'Sugestões do grupo':'Avaliar sugestões';extraReady=false;extras=[game];routeSuggested=false;routeGoalReady=false;routeSearchReady=false;mapReviewReady=false;mapSuggestions=[];lastMapSync=null;mapSyncError='';syncAuthFailed=false;reviewNotice='';rankingRows=[];rankingLastSync=null;rankingIssue='';outboxRows=[];outboxError='';window.ELSuggestions.set([]);mapPoint=null;nameInput.value=addressInput.value='';selectedPlace=null;placeResults=[];placeAttempt='';placeInput.value='';renderPlaces();addAttempt=null;$('suggestName').value='';$('bringExtraName').value='';draft={};bringDraft={};saveId='';bringSaveId='';confirmed=false;votes=empty();order=[...purchaseItems];alert.hidden=true;banner.hidden=true;launch.classList.remove('needs-vote');$('shoppingIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;$('bringIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;dialog.close();render();renderBring();if(configured)load(false);if(openAfterIdentity){openAfterIdentity=false;openShopping();}if(bringAfterIdentity){bringAfterIdentity=false;openBring();}if(routeAfterIdentity){routeAfterIdentity=false;openRouteGoal();}if(reviewAfterIdentity){reviewAfterIdentity=false;openReview(false);}if(rankingAfterIdentity){rankingAfterIdentity=false;openRanking(false);}if(!configured){say(isGuest()?'Prévia somente leitura: integração não implantada.':'Prévia: integração não implantada. As escolhas não serão enviadas.');}});
+$('shoppingIdentify').addEventListener('submit',e=>{e.preventDefault();const next=document.querySelector('input[name="shoppingPerson"]:checked')?.value||'';if(!people.includes(next)&&next!==GUEST)return;member=next;code=isGuest()?'':$('shoppingCode').value;document.body.classList.toggle('guest-mode',isGuest());$('goalRoute').querySelector('.goal-label').textContent=isGuest()?'Ver sugestões':'Sugerir roteiro';$('goalReview').querySelector('.goal-label').textContent=isGuest()?'Sugestões do grupo':'Avaliar sugestões';$('reviewTitle').textContent=isGuest()?'Sugestões do grupo':'Avaliar sugestões';extraReady=false;extras=[game];routeSuggested=false;routeGoalReady=false;routeSearchReady=false;mapReviewReady=false;mapSuggestions=[];lastMapSync=null;mapSyncError='';syncAuthFailed=false;reviewNotice='';rankingRows=[];rankingLastSync=null;rankingIssue='';outboxRows=[];outboxError='';window.ELSuggestions.set([]);mapPoint=null;nameInput.value=addressInput.value='';selectedPlace=null;placeResults=[];placeAttempt='';placeInput.value='';renderPlaces();addAttempt=null;$('suggestName').value='';$('bringExtraName').value='';draft={};bringDraft={};saveId='';bringSaveId='';confirmed=false;votes=empty();order=[...purchaseItems];alert.hidden=true;banner.hidden=true;launch.classList.remove('needs-vote');$('shoppingIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;$('bringIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;dialog.close();render();renderBring();if(configured)load(false);if(openAfterIdentity){openAfterIdentity=false;openShopping();}if(expensesAfterIdentity){expensesAfterIdentity=false;openExpenses();}if(bringAfterIdentity){bringAfterIdentity=false;openBring();}if(routeAfterIdentity){routeAfterIdentity=false;openRouteGoal();}if(reviewAfterIdentity){reviewAfterIdentity=false;openReview(false);}if(rankingAfterIdentity){rankingAfterIdentity=false;openRanking(false);}if(!configured){say(isGuest()?'Prévia somente leitura: integração não implantada.':'Prévia: integração não implantada. As escolhas não serão enviadas.');}});
 submit.onclick=save;retry.onclick=()=>{if(busy)return;if(ready&&confirmed&&Object.keys(draft).length){save();return;}if(ready){load();return;}say('Reconectando…');connect();};
 syncIdentityCode();votes=empty();order=[...purchaseItems];render();renderBring();identify();
 })();
