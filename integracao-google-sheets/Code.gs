@@ -6,19 +6,19 @@ const EXTRA_HEADERS=['ID','Tipo','Produto',...PEOPLE];
 const EXTRA_TYPES=['Sugestões','Deixa que eu levo'];
 const BASE_BRING=new Set(['c9-14','c9-13','c9-11','c9-08','c9-06','c9-05','c9-04','c9-03']);
 const LOG_HEADERS=['Data/hora','ID do envio','Participante','Quantidade de itens','Alterações (JSON)'];
-const BRIDGE="<!doctype html><html><head><base target=\"_top\"><meta charset=\"utf-8\"></head><body><script>\n(function(){'use strict';const origin='https://pedro-manso.github.io',nonce=NONCE_VALUE;\nfunction send(data){window.top.postMessage(Object.assign({kind:'el-shopping',nonce:nonce},data),origin);}\nwindow.addEventListener('message',function(e){if(e.origin!==origin||e.source!==window.top)return;const d=e.data;if(!d||d.kind!=='el-shopping-request'||d.nonce!==nonce||!['load','save','add','placeSearch','placeSubmit','mapSearch','mapSuggest','mapReview','mapRefresh','expenseAdd','expenseSettle'].includes(d.action))return;const reply=(result)=>send({type:'reply',requestId:d.requestId,result:result});const fail=()=>reply({ok:false,error:'Falha de comunicação com a planilha. Tente novamente.'});const call=google.script.run.withSuccessHandler(reply).withFailureHandler(fail);if(d.action==='load')call.shoppingLoad(d.member,d.code);else if(d.action==='save')call.shoppingSave(d.member,d.code,d.submissionId,d.changes);else if(d.action==='add')call.shoppingAdd(d.member,d.code,d.submissionId,d.itemType,d.name);else if(d.action==='placeSearch')call.shoppingPlaceSearch(d.member,d.code,d.query);else if(d.action==='placeSubmit')call.shoppingPlaceSubmit(d.member,d.code,d.submissionId,d.placeId,d.query,d.ticket);else if(d.action==='mapSearch')call.shoppingMapSearch(d.member,d.code,d.query);else if(d.action==='mapSuggest')call.shoppingMapSuggest(d.member,d.code,d.submissionId,d.place);else if(d.action==='mapReview')call.shoppingMapReview(d.member,d.code,d.suggestionId,d.vote,d.submissionId);else if(d.action==='expenseAdd')call.shoppingExpenseAdd(d.member,d.code,d.submissionId,d.expense);else if(d.action==='expenseSettle')call.shoppingExpenseSettle(d.member,d.code,d.submissionId,d.payment);else call.shoppingMapRefresh(d.member,d.code);});\nsend({type:'ready'});\n})();</script></body></html>";
+const BRIDGE="<!doctype html><html><head><base target=\"_top\"><meta charset=\"utf-8\"></head><body><script>\n(function(){'use strict';const origin='https://pedro-manso.github.io',nonce=NONCE_VALUE;\nfunction send(data){window.top.postMessage(Object.assign({kind:'el-shopping',nonce:nonce},data),origin);}\nwindow.addEventListener('message',function(e){if(e.origin!==origin||e.source!==window.top)return;const d=e.data;if(!d||d.kind!=='el-shopping-request'||d.nonce!==nonce||!['load','save','add','placeSearch','placeSubmit','mapSearch','mapSuggest','mapReview','mapRefresh','expenseAdd','expenseSettle','expenseMemberAdd','expenseProfiles'].includes(d.action))return;const reply=(result)=>send({type:'reply',requestId:d.requestId,result:result});const fail=()=>reply({ok:false,error:'Falha de comunicação com a planilha. Tente novamente.'});const call=google.script.run.withSuccessHandler(reply).withFailureHandler(fail);if(d.action==='load')call.shoppingLoad(d.member,d.code);else if(d.action==='save')call.shoppingSave(d.member,d.code,d.submissionId,d.changes);else if(d.action==='add')call.shoppingAdd(d.member,d.code,d.submissionId,d.itemType,d.name);else if(d.action==='placeSearch')call.shoppingPlaceSearch(d.member,d.code,d.query);else if(d.action==='placeSubmit')call.shoppingPlaceSubmit(d.member,d.code,d.submissionId,d.placeId,d.query,d.ticket);else if(d.action==='mapSearch')call.shoppingMapSearch(d.member,d.code,d.query);else if(d.action==='mapSuggest')call.shoppingMapSuggest(d.member,d.code,d.submissionId,d.place);else if(d.action==='mapReview')call.shoppingMapReview(d.member,d.code,d.suggestionId,d.vote,d.submissionId);else if(d.action==='expenseAdd')call.shoppingExpenseAdd(d.member,d.code,d.submissionId,d.expense);else if(d.action==='expenseSettle')call.shoppingExpenseSettle(d.member,d.code,d.submissionId,d.payment);else if(d.action==='expenseMemberAdd')call.shoppingExpenseMemberAdd(d.member,d.code,d.submissionId,d.name);else if(d.action==='expenseProfiles')call.shoppingExpenseProfiles(d.code);else call.shoppingMapRefresh(d.member,d.code);});\nsend({type:'ready'});\n})();</script></body></html>";
 function doGet(e){const nonce=String(e&&e.parameter&&e.parameter.bridge||'');if(!/^[a-f0-9-]{36}$/i.test(nonce))return HtmlService.createHtmlOutput('Abra a lista de compras pelo Entre Lagos.');return HtmlService.createHtmlOutput(BRIDGE.replace('NONCE_VALUE',JSON.stringify(nonce))).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL).setTitle('Entre Lagos — conexão de compras');}
 function auth_(member,code){const props=PropertiesService.getScriptProperties(),secret=props.getProperty('GROUP_CODE'),id=props.getProperty('SPREADSHEET_ID');if(!id||!secret||secret.length<8)throw Error('Integração ainda não configurada pelo organizador.');if(typeof code!=='string'||code!==secret)throw Error('Código do grupo incorreto.');const index=PEOPLE.indexOf(member);if(index<0)throw Error('Participante inválido.');return {id,index};}
-function readAuth_(member,code){if(member!=='Convidade')return auth_(member,code);const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');if(!id)throw Error('Integração ainda não configurada pelo organizador.');return {id,index:-1};}
+function readAuth_(member,code){if(member!=='Convidade')return financeAuth_(member,code);const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');if(!id)throw Error('Integração ainda não configurada pelo organizador.');return {id,index:-1};}
 function sheets_(id){const ss=SpreadsheetApp.openById(id),sh=ss.getSheetByName('Compras'),log=ss.getSheetByName('Envios compras');if(!sh||!log||sh.getLastRow()!==CATALOG.length+1||JSON.stringify(sh.getRange(1,1,1,HEADERS.length).getValues()[0])!==JSON.stringify(HEADERS)||JSON.stringify(log.getRange(1,1,1,LOG_HEADERS.length).getValues()[0])!==JSON.stringify(LOG_HEADERS))throw Error('Estrutura da planilha diferente da esperada. Avise o organizador.');const rows=sh.getRange(2,1,CATALOG.length,11).getValues(),lookup=new Map(CATALOG.map(x=>[x.id,x])),map=new Map();rows.forEach((row,i)=>{const x=lookup.get(row[0]);if(!x||map.has(x.id)||row[1]!==x.category||row[2]!==x.name||row.slice(3,11).some(v=>v!==''&&typeof v!=='boolean'))throw Error('Dados da planilha inválidos. Avise o organizador.');map.set(x.id,i);});const extra=ss.getSheetByName('Itens adicionais');if(!extra||JSON.stringify(extra.getRange(1,1,1,EXTRA_HEADERS.length).getValues()[0])!==JSON.stringify(EXTRA_HEADERS)||extra.getLastRow()<2||extra.getLastRow()>201)throw Error('Estrutura da aba Itens adicionais inválida.');const extras=extra.getRange(2,1,extra.getLastRow()-1,11).getValues();extras.forEach((row,i)=>{if(!/^extra-(?:games|[a-f0-9-]{36})$/.test(row[0])||map.has(row[0])||!EXTRA_TYPES.includes(row[1])||!validName_(row[2])||row.slice(3,11).some(v=>v!==''&&typeof v!=='boolean'))throw Error('Dados da aba Itens adicionais inválidos.');map.set(row[0],rows.length+i);});if(!extras.some(row=>row[0]==='extra-games'&&row[1]==='Deixa que eu levo'&&row[2]==='Jogos de tabuleiro'))throw Error('Dados da aba Itens adicionais inválidos.');return {sh,log,extra,rows:rows.concat(extras),map};}
 function cleanName_(name){return typeof name==='string'?name.trim().replace(/\s+/g,' '):'';}
 function validName_(name){return typeof name==='string'&&name.length>=2&&name.length<=90&&!/^[=+@-]/.test(name)&&!/[\x00-\x1f\x7f]/.test(name)&&cleanName_(name)===name;}
 function keyName_(name){return cleanName_(name).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();}
 function writeVotes_(s,index,touched){if(touched.some(i=>i<CATALOG.length))s.sh.getRange(2,4+index,CATALOG.length,1).setValues(s.rows.slice(0,CATALOG.length).map(r=>[r[3+index]]));if(touched.some(i=>i>=CATALOG.length))s.extra.getRange(2,4+index,s.rows.length-CATALOG.length,1).setValues(s.rows.slice(CATALOG.length).map(r=>[r[3+index]]));SpreadsheetApp.flush();}
 function previous_(s,submissionId,member,payload){const n=s.log.getLastRow();if(n<=1)return false;const found=s.log.getRange(2,2,n-1,1).createTextFinder(submissionId).matchEntireCell(true).findNext();if(!found)return false;const prev=s.log.getRange(found.getRow(),3,1,3).getValues()[0];if(prev[0]!==member||prev[2]!==payload)throw Error('Este identificador de envio já foi usado.');return true;}
-function state_(rows,index){const votes={};let contributed=false;for(const r of rows){const v=r.slice(3,11),own=index<0?null:v[index];if(typeof own==='boolean')contributed=true;votes[r[0]]={yes:v.filter(x=>x===true).length,no:v.filter(x=>x===false).length,own:typeof own==='boolean'?own:null};if(BASE_BRING.has(r[0])||r[1]==='Deixa que eu levo')votes[r[0]].carriers=PEOPLE.filter((_,i)=>v[i]===true);}return {ok:true,contributed,votes,...mapState_(index,rows),...expensesPayload_(index),extras:rows.slice(CATALOG.length).map(r=>({id:r[0],type:r[1],name:r[2]}))};}
-function withLock_(task){let lock;try{lock=LockService.getScriptLock();lock.waitLock(15000);return task();}catch(e){console.error(String(e));const msg=String(e.message||'');return {ok:false,error:['Integração ainda não configurada pelo organizador.','Código do grupo incorreto.','Participante inválido.','Estrutura da planilha diferente da esperada. Avise o organizador.','Dados da planilha inválidos. Avise o organizador.','Envio inválido.','Este identificador de envio já foi usado.','Estrutura da aba Itens adicionais inválida.','Dados da aba Itens adicionais inválidos.','Nome inválido: use de 2 a 90 caracteres.','Este item já está na lista original.','Limite de itens adicionais atingido.','Estrutura da aba Sugestões roteiro inválida.','Pesquisa expirada. Pesquise novamente.','Pesquisa inválida.','Ative o Google Places nas propriedades do Apps Script.','Coordenadas do local indisponíveis. Escolha outro resultado.','Google Places indisponível. Confira a chave, a API e o faturamento.','Estrutura da aba Sugestões mapa inválida.','Dados da sugestão inválidos.','Não é possível avaliar sua própria sugestão.','Sugestão não encontrada.','Limite de sugestões atingido.','Este local está fora da região do mapa.','Pesquisa não configurada.','Pesquisa indisponível.','Apps Script sem autorização para acessar APIs externas. Avise o organizador.','Limite de chamadas externas do Apps Script atingido.','Falha de conexão com o Geoapify. Tente novamente.','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 401).','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 403).','Limite de pesquisas do Geoapify atingido (HTTP 429).','Geoapify rejeitou os parâmetros da pesquisa (HTTP 400).','Resposta inválida do Geoapify.','Aguarde alguns segundos antes de pesquisar novamente.','Estrutura da aba Despesas inválida.','Dados da aba Despesas inválidos.','Dados da despesa inválidos.','Limite de despesas atingido.','Estrutura da aba Acertos despesas inválida.','Dados da aba Acertos despesas inválidos.','Dados do acerto inválidos.','Limite de acertos atingido.','Despesa não encontrada.','Somente o pagador pode editar a despesa.','Despesa alterada por outro envio. Atualize e tente novamente.','Valor do acerto excede a dívida disponível.'].includes(msg)||/^Geoapify indisponível \(HTTP [1-5]\d{2}\)\.$/.test(msg)?msg:'Não foi possível confirmar a operação. Tente novamente.'};}finally{if(lock&&lock.hasLock())lock.releaseLock();}}
-function shoppingLoad(member,code){return withLock_(()=>{const a=readAuth_(member,code),s=sheets_(a.id);return state_(s.rows,a.index);});}
+function state_(rows,index,financeMember){const votes={};let contributed=false;for(const r of rows){const v=r.slice(3,11),own=index<0?null:v[index];if(typeof own==='boolean')contributed=true;votes[r[0]]={yes:v.filter(x=>x===true).length,no:v.filter(x=>x===false).length,own:typeof own==='boolean'?own:null};if(BASE_BRING.has(r[0])||r[1]==='Deixa que eu levo')votes[r[0]].carriers=PEOPLE.filter((_,i)=>v[i]===true);}return {ok:true,contributed,votes,...mapState_(index,rows),...expensesPayload_(index,financeMember),extras:rows.slice(CATALOG.length).map(r=>({id:r[0],type:r[1],name:r[2]}))};}
+function withLock_(task){let lock;try{lock=LockService.getScriptLock();lock.waitLock(15000);return task();}catch(e){console.error(String(e));const msg=String(e.message||'');return {ok:false,error:['Integração ainda não configurada pelo organizador.','Código do grupo incorreto.','Participante inválido.','Estrutura da planilha diferente da esperada. Avise o organizador.','Dados da planilha inválidos. Avise o organizador.','Envio inválido.','Este identificador de envio já foi usado.','Estrutura da aba Itens adicionais inválida.','Dados da aba Itens adicionais inválidos.','Nome inválido: use de 2 a 90 caracteres.','Este item já está na lista original.','Limite de itens adicionais atingido.','Estrutura da aba Sugestões roteiro inválida.','Pesquisa expirada. Pesquise novamente.','Pesquisa inválida.','Ative o Google Places nas propriedades do Apps Script.','Coordenadas do local indisponíveis. Escolha outro resultado.','Google Places indisponível. Confira a chave, a API e o faturamento.','Estrutura da aba Sugestões mapa inválida.','Dados da sugestão inválidos.','Não é possível avaliar sua própria sugestão.','Sugestão não encontrada.','Limite de sugestões atingido.','Este local está fora da região do mapa.','Pesquisa não configurada.','Pesquisa indisponível.','Apps Script sem autorização para acessar APIs externas. Avise o organizador.','Limite de chamadas externas do Apps Script atingido.','Falha de conexão com o Geoapify. Tente novamente.','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 401).','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 403).','Limite de pesquisas do Geoapify atingido (HTTP 429).','Geoapify rejeitou os parâmetros da pesquisa (HTTP 400).','Resposta inválida do Geoapify.','Aguarde alguns segundos antes de pesquisar novamente.','Estrutura da aba Despesas inválida.','Dados da aba Despesas inválidos.','Dados da despesa inválidos.','Limite de despesas atingido.','Estrutura da aba Acertos despesas inválida.','Dados da aba Acertos despesas inválidos.','Dados do acerto inválidos.','Limite de acertos atingido.','Despesa não encontrada.','Somente o pagador pode editar a despesa.','Despesa alterada por outro envio. Atualize e tente novamente.','Valor do acerto excede a dívida disponível.','Estrutura da aba Membros despesas inválida.','Dados da aba Membros despesas inválidos.','Nome de membro inválido.','Já existe um membro com esse nome.','Limite de membros adicionais atingido.'].includes(msg)||/^Geoapify indisponível \(HTTP [1-5]\d{2}\)\.$/.test(msg)?msg:'Não foi possível confirmar a operação. Tente novamente.'};}finally{if(lock&&lock.hasLock())lock.releaseLock();}}
+function shoppingLoad(member,code){return withLock_(()=>{const a=readAuth_(member,code),s=sheets_(a.id);return state_(s.rows,a.index,a.member);});}
 function shoppingSave(member,code,submissionId,changes){return withLock_(()=>{const a=auth_(member,code);if(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId)||!changes||typeof changes!=='object'||Array.isArray(changes))throw Error('Envio inválido.');const s=sheets_(a.id),pairs=Object.entries(changes).sort((a,b)=>a[0].localeCompare(b[0]));if(!pairs.length||pairs.length>s.rows.length||pairs.some(([k,v])=>typeof v!=='boolean'||!s.map.has(k)))throw Error('Envio inválido.');const payload=JSON.stringify(Object.fromEntries(pairs));if(previous_(s,submissionId,member,payload))return state_(s.rows,a.index);const touched=[];for(const [k,v] of pairs){const i=s.map.get(k);s.rows[i][3+a.index]=v;touched.push(i);}writeVotes_(s,a.index,touched);s.log.appendRow([new Date(),submissionId,member,pairs.length,payload]);SpreadsheetApp.flush();return state_(s.rows,a.index);});}
 function shoppingAdd(member,code,submissionId,itemType,name){return withLock_(()=>{const a=auth_(member,code);if(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId)||!EXTRA_TYPES.includes(itemType))throw Error('Envio inválido.');name=cleanName_(name);if(!validName_(name))throw Error('Nome inválido: use de 2 a 90 caracteres.');const s=sheets_(a.id),payload=JSON.stringify({add:itemType,name});if(previous_(s,submissionId,member,payload))return state_(s.rows,a.index);const key=keyName_(name);if(CATALOG.some(x=>keyName_(x.name)===key&&BASE_BRING.has(x.id)===(itemType==='Deixa que eu levo')))throw Error('Este item já está na lista original.');let i=s.rows.findIndex((row,i)=>i>=CATALOG.length&&row[1]===itemType&&keyName_(row[2])===key);if(i<0){if(s.rows.length-CATALOG.length>=200)throw Error('Limite de itens adicionais atingido.');const newId='extra-'+submissionId;if(s.map.has(newId))throw Error('Este identificador de envio já foi usado.');const row=[newId,itemType,name,...Array(8).fill('')];row[3+a.index]=true;s.extra.appendRow(row);s.rows.push(row);}else{s.rows[i][3+a.index]=true;writeVotes_(s,a.index,[i]);}SpreadsheetApp.flush();s.log.appendRow([new Date(),submissionId,member,1,payload]);SpreadsheetApp.flush();return state_(s.rows,a.index);});}
 
@@ -102,12 +102,77 @@ function financePaymentLimit(debts,members,from,to){
   return Math.max(find(debts),find(financeSimplify(debts,members)));
 }
 function financeId_(id){return typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);}
-function expenseData_(input){
+// Perfis financeiros extras: não modificam as oito colunas fixas de votação.
+const FINANCE_MEMBER_HEADERS=['ID do envio','Data/hora','Nome','Autor'];
+const FINANCE_MEMBER_MAX=64;
+function financeMemberName_(name){
+  // Exige pelo menos duas letras, preserva acentos, aceita nomes compostos.
+  const n=cleanName_(name);
+  if(!validName_(n)||n.length>60||!/^\p{L}[\p{L}\p{M} .’'-]*[\p{L}\p{M}]$/u.test(n)||keyName_(n)===keyName_('Convidade'))throw Error('Nome de membro inválido.');
+  return n;
+}
+function groupAccess_(code){
+  const props=PropertiesService.getScriptProperties(),secret=props.getProperty('GROUP_CODE'),id=props.getProperty('SPREADSHEET_ID');
+  if(!id||!secret||secret.length<8)throw Error('Integração ainda não configurada pelo organizador.');
+  if(typeof code!=='string'||code!==secret)throw Error('Código do grupo incorreto.');
+  return id;
+}
+function financeMemberSheet_(id,create){
+  const ss=SpreadsheetApp.openById(id);let sh=ss.getSheetByName('Membros despesas');
+  if(!sh&&create){
+    sh=ss.insertSheet('Membros despesas');sh.appendRow(FINANCE_MEMBER_HEADERS);sh.setFrozenRows(1);
+    sh.getRange(1,1,1,4).setFontWeight('bold');[270,150,250,150].forEach((w,i)=>sh.setColumnWidth(i+1,w));
+  }
+  if(sh&&(sh.getLastRow()<1||sh.getLastRow()>FINANCE_MEMBER_MAX+1||JSON.stringify(sh.getRange(1,1,1,4).getValues()[0])!==JSON.stringify(FINANCE_MEMBER_HEADERS)))throw Error('Estrutura da aba Membros despesas inválida.');
+  return sh;
+}
+function financeMemberRows_(sh){
+  if(!sh||sh.getLastRow()<2)return [];
+  const known=new Set(PEOPLE.map(keyName_)),ids=new Set(),authors=new Set(PEOPLE);
+  return sh.getRange(2,1,sh.getLastRow()-1,4).getValues().map(row=>{
+    const [id,stamp,name,author]=row;
+    let canonical;try{canonical=financeMemberName_(name);}catch(e){throw Error('Dados da aba Membros despesas inválidos.');}
+    if(!financeId_(id)||ids.has(id)||!(stamp instanceof Date)||!Number.isFinite(stamp.getTime())||canonical!==name||known.has(keyName_(name))||!authors.has(author))throw Error('Dados da aba Membros despesas inválidos.');
+    ids.add(id);known.add(keyName_(name));authors.add(name);return {id,createdAt:stamp.getTime(),name,author};
+  });
+}
+function financeRoster_(id){const extra=financeMemberRows_(financeMemberSheet_(id,false));return {members:PEOPLE.concat(extra.map(x=>x.name)),extra};}
+function financeAuth_(member,code){
+  const id=groupAccess_(code),base=PEOPLE.indexOf(member);
+  if(base>=0)return {id,index:base,member};
+  const roster=financeRoster_(id),name=roster.members.find(n=>!PEOPLE.includes(n)&&keyName_(n)===keyName_(member));
+  if(!name)throw Error('Participante inválido.');
+  return {id,index:-1,member:name};
+}
+// Consulta nomes somente após validação do código; nenhum dado financeiro nesta resposta.
+function shoppingExpenseProfiles(code){return withLock_(()=>{const id=groupAccess_(code);return {ok:true,profiles:financeRoster_(id).extra.map(x=>x.name)};});}
+function shoppingExpenseMemberAdd(member,code,submissionId,rawName){
+  return withLock_(()=>{
+    const auth=financeAuth_(member,code);member=auth.member;
+    if(!financeId_(submissionId))throw Error('Envio inválido.');
+    const name=financeMemberName_(rawName),sh=financeMemberSheet_(auth.id,true),extra=financeMemberRows_(sh),roster={members:PEOPLE.concat(extra.map(x=>x.name)),extra};
+    const previous=extra.find(x=>x.id===submissionId);
+    if(previous){
+      if(previous.name!==name||previous.author!==member)throw Error('Este identificador de envio já foi usado.');
+      return {ok:true,registeredMember:previous.name,...financePayloadFor_(auth.id,roster)};
+    }
+    if(roster.members.some(x=>keyName_(x)===keyName_(name)))throw Error('Já existe um membro com esse nome.');
+    if(extra.length>=FINANCE_MEMBER_MAX)throw Error('Limite de membros adicionais atingido.');
+    const now=new Date(),entry={id:submissionId,createdAt:now.getTime(),name,author:member};
+    // Valida os registros financeiros atuais antes de escrever o cadastro.
+    const current=financePayloadFor_(auth.id,roster);
+    if(current.expenseEvents.some(x=>x.id===submissionId)||current.settlements.some(x=>x.id===submissionId))throw Error('Este identificador de envio já foi usado.');
+    sh.appendRow([submissionId,now,name,member]);SpreadsheetApp.flush();
+    roster.members.push(name);roster.extra.push(entry);
+    return {ok:true,registeredMember:name,...current,expenseMembers:roster.members,expenseMemberEvents:roster.extra};
+  });
+}
+function expenseData_(input,roster=PEOPLE){
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('Dados da despesa inválidos.');
   const name=cleanName_(input.name),cents=input.cents,members=input.members,mode=input.mode===undefined?'equal':input.mode,amounts=input.amounts===undefined?[]:input.amounts;
-  if(!validName_(name)||!Number.isSafeInteger(cents)||cents<=0||cents>EXPENSE_MAX_CENTS||!Array.isArray(members)||!members.length||members.length>PEOPLE.length||new Set(members).size!==members.length||members.some(x=>!PEOPLE.includes(x)))throw Error('Dados da despesa inválidos.');
+  if(!validName_(name)||!Number.isSafeInteger(cents)||cents<=0||cents>EXPENSE_MAX_CENTS||!Array.isArray(members)||!members.length||members.length>roster.length||new Set(members).size!==members.length||members.some(x=>!roster.includes(x)))throw Error('Dados da despesa inválidos.');
   financeShares(cents,members,mode,amounts);
-  const canonical=PEOPLE.filter(x=>members.includes(x)),normalized=mode==='equal'?[]:canonical.map(x=>amounts[members.indexOf(x)]);
+  const canonical=roster.filter(x=>members.includes(x)),normalized=mode==='equal'?[]:canonical.map(x=>amounts[members.indexOf(x)]);
   return {name,cents,members:canonical,mode,amounts:normalized};
 }
 function expenseSheet_(id,create){
@@ -120,15 +185,15 @@ function expenseSheet_(id,create){
   }
   return sh;
 }
-function expenseRows_(sh){
+function expenseRows_(sh,roster=PEOPLE){
   if(!sh||sh.getLastRow()<2)return [];
   const rows=sh.getRange(2,1,sh.getLastRow()-1,EXPENSE_HEADERS.length).getValues(),seen=new Set(),originals=new Map();
   return rows.map(row=>{
     const [id,stamp,payer,name,cents,rawMembers,rawMode,rawAmounts,ref,rawAuthor]=row;
     const legacy=rawMode===''&&rawAmounts===''&&ref===''&&rawAuthor==='';
-    let members,amounts,data;try{members=JSON.parse(rawMembers);amounts=legacy?[]:JSON.parse(rawAmounts);data=expenseData_({name,cents,members,mode:legacy?'equal':rawMode,amounts});}catch(e){throw Error('Dados da aba Despesas inválidos.');}
+    let members,amounts,data;try{members=JSON.parse(rawMembers);amounts=legacy?[]:JSON.parse(rawAmounts);data=expenseData_({name,cents,members,mode:legacy?'equal':rawMode,amounts},roster);}catch(e){throw Error('Dados da aba Despesas inválidos.');}
     const author=legacy?payer:rawAuthor,original=ref?originals.get(ref):null;
-    if(!financeId_(id)||seen.has(id)||!PEOPLE.includes(payer)||author!==payer||!(stamp instanceof Date)||!Number.isFinite(stamp.getTime())||data.name!==name||JSON.stringify(data.members)!==JSON.stringify(members)||JSON.stringify(data.amounts)!==JSON.stringify(amounts)||ref&&(!financeId_(ref)||!original||original.payer!==payer))throw Error('Dados da aba Despesas inválidos.');
+    if(!financeId_(id)||seen.has(id)||!roster.includes(payer)||author!==payer||!(stamp instanceof Date)||!Number.isFinite(stamp.getTime())||data.name!==name||JSON.stringify(data.members)!==JSON.stringify(members)||JSON.stringify(data.amounts)!==JSON.stringify(amounts)||ref&&(!financeId_(ref)||!original||original.payer!==payer))throw Error('Dados da aba Despesas inválidos.');
     seen.add(id);const event={id,createdAt:stamp.getTime(),payer,author,ref:ref||'',...data};if(!ref)originals.set(id,event);return event;
   });
 }
@@ -146,57 +211,63 @@ function settlementSheet_(id,create){
   if(sh&&(sh.getLastRow()<1||sh.getLastRow()>SETTLEMENT_MAX_ROWS+1||JSON.stringify(sh.getRange(1,1,1,SETTLEMENT_HEADERS.length).getValues()[0])!==JSON.stringify(SETTLEMENT_HEADERS)))throw Error('Estrutura da aba Acertos despesas inválida.');
   return sh;
 }
-function paymentData_(member,input){
-  if(!input||typeof input!=='object'||Array.isArray(input)||!PEOPLE.includes(input.from)||!PEOPLE.includes(input.to)||input.from===input.to||member!==input.from&&member!==input.to||!Number.isSafeInteger(input.cents)||input.cents<=0||input.cents>EXPENSE_MAX_CENTS)throw Error('Dados do acerto inválidos.');
+function paymentData_(member,input,roster=PEOPLE){
+  if(!input||typeof input!=='object'||Array.isArray(input)||!roster.includes(input.from)||!roster.includes(input.to)||input.from===input.to||member!==input.from&&member!==input.to||!Number.isSafeInteger(input.cents)||input.cents<=0||input.cents>EXPENSE_MAX_CENTS)throw Error('Dados do acerto inválidos.');
   return {from:input.from,to:input.to,cents:input.cents};
 }
-function settlementRows_(sh){
+function settlementRows_(sh,roster=PEOPLE){
   if(!sh||sh.getLastRow()<2)return [];
   const seen=new Set();
   return sh.getRange(2,1,sh.getLastRow()-1,SETTLEMENT_HEADERS.length).getValues().map(row=>{
     const [id,stamp,author,from,to,cents]=row;
-    let data;try{data=paymentData_(author,{from,to,cents});}catch(e){throw Error('Dados da aba Acertos despesas inválidos.');}
-    if(!financeId_(id)||seen.has(id)||!PEOPLE.includes(author)||!(stamp instanceof Date)||!Number.isFinite(stamp.getTime()))throw Error('Dados da aba Acertos despesas inválidos.');
+    let data;try{data=paymentData_(author,{from,to,cents},roster);}catch(e){throw Error('Dados da aba Acertos despesas inválidos.');}
+    if(!financeId_(id)||seen.has(id)||!roster.includes(author)||!(stamp instanceof Date)||!Number.isFinite(stamp.getTime()))throw Error('Dados da aba Acertos despesas inválidos.');
     seen.add(id);return {id,createdAt:stamp.getTime(),author,...data};
   });
 }
-function expensePayloadV2_(events,payments){return {expensesReady:true,expensesVersion:2,expenses:currentExpenses_(events),expenseEvents:events,settlements:payments};}
-function expensesPayload_(index){
-  if(index<0)return {expensesReady:false,expensesVersion:2};
-  try{const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');return expensePayloadV2_(expenseRows_(expenseSheet_(id,false)),settlementRows_(settlementSheet_(id,false)));}
-  catch(e){console.error('Despesas indisponíveis.');return {expensesReady:false,expensesVersion:2};}
+function expensePayloadV2_(events,payments,roster={members:PEOPLE,extra:[]}){
+  return {expensesReady:true,expensesVersion:2,expenseProfilesReady:true,expenseMembers:roster.members,expenseMemberEvents:roster.extra,expenses:currentExpenses_(events),expenseEvents:events,settlements:payments};
+}
+function financePayloadFor_(id,roster=financeRoster_(id)){
+  return expensePayloadV2_(expenseRows_(expenseSheet_(id,false),roster.members),settlementRows_(settlementSheet_(id,false),roster.members),roster);
+}
+function expensesPayload_(index,financeMember){
+  const member=financeMember||PEOPLE[index];
+  if(!member)return {expensesReady:false,expensesVersion:2};
+  try{const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');return {...financePayloadFor_(id),financeMember:member};}
+  catch(e){console.error('Despesas indisponíveis.');return {expensesReady:false,expensesVersion:2,financeMember:member};}
 }
 function shoppingExpenseAdd(member,code,submissionId,input){
   return withLock_(()=>{
-    const auth=auth_(member,code);if(!financeId_(submissionId))throw Error('Envio inválido.');
-    const data=expenseData_(input),ref=input.editId||'';
+    const auth=financeAuth_(member,code),roster=financeRoster_(auth.id);member=auth.member;if(!financeId_(submissionId))throw Error('Envio inválido.');
+    const data=expenseData_(input,roster.members),ref=input.editId||'';
     if(ref&&(!financeId_(ref)||!financeId_(input.expectedRevision)))throw Error('Dados da despesa inválidos.');
-    const sh=expenseSheet_(auth.id,true),events=expenseRows_(sh),payments=settlementRows_(settlementSheet_(auth.id,false));
+    const sh=expenseSheet_(auth.id,true),events=expenseRows_(sh,roster.members),payments=settlementRows_(settlementSheet_(auth.id,false),roster.members);
     const old=events.find(r=>r.id===submissionId);
     if(old){
-      if(old.payer!==member||old.ref!==ref||JSON.stringify(expenseData_(old))!==JSON.stringify(data))throw Error('Este identificador de envio já foi usado.');
-      return {ok:true,...expensePayloadV2_(events,payments)};
+      if(old.payer!==member||old.ref!==ref||JSON.stringify(expenseData_(old,roster.members))!==JSON.stringify(data))throw Error('Este identificador de envio já foi usado.');
+      return {ok:true,...expensePayloadV2_(events,payments,roster)};
     }
-    if(payments.some(x=>x.id===submissionId))throw Error('Este identificador de envio já foi usado.');
+    if(roster.extra.some(x=>x.id===submissionId)||payments.some(x=>x.id===submissionId))throw Error('Este identificador de envio já foi usado.');
     if(ref){const current=currentExpenses_(events).find(x=>x.id===ref);if(!current)throw Error('Despesa não encontrada.');if(current.payer!==member)throw Error('Somente o pagador pode editar a despesa.');if(current.revision!==input.expectedRevision)throw Error('Despesa alterada por outro envio. Atualize e tente novamente.');}
     if(events.length>=EXPENSE_MAX_ROWS)throw Error('Limite de despesas atingido.');
     const now=new Date();
     sh.appendRow([submissionId,now,member,data.name,data.cents,JSON.stringify(data.members),data.mode,JSON.stringify(data.amounts),ref,member]);SpreadsheetApp.flush();
     events.push({id:submissionId,createdAt:now.getTime(),payer:member,author:member,ref,...data});
-    return {ok:true,...expensePayloadV2_(events,payments)};
+    return {ok:true,...expensePayloadV2_(events,payments,roster)};
   });
 }
 function shoppingExpenseSettle(member,code,submissionId,input){
   return withLock_(()=>{
-    const auth=auth_(member,code);if(!financeId_(submissionId))throw Error('Envio inválido.');
-    const data=paymentData_(member,input),events=expenseRows_(expenseSheet_(auth.id,false)),sh=settlementSheet_(auth.id,true),payments=settlementRows_(sh),old=payments.find(p=>p.id===submissionId);
-    if(old){if(old.author!==member||JSON.stringify(paymentData_(member,old))!==JSON.stringify(data))throw Error('Este identificador de envio já foi usado.');return {ok:true,...expensePayloadV2_(events,payments)};}
-    if(events.some(x=>x.id===submissionId))throw Error('Este identificador de envio já foi usado.');
+    const auth=financeAuth_(member,code),roster=financeRoster_(auth.id);member=auth.member;if(!financeId_(submissionId))throw Error('Envio inválido.');
+    const data=paymentData_(member,input,roster.members),events=expenseRows_(expenseSheet_(auth.id,false),roster.members),sh=settlementSheet_(auth.id,true),payments=settlementRows_(sh,roster.members),old=payments.find(p=>p.id===submissionId);
+    if(old){if(old.author!==member||JSON.stringify(paymentData_(member,old,roster.members))!==JSON.stringify(data))throw Error('Este identificador de envio já foi usado.');return {ok:true,...expensePayloadV2_(events,payments,roster)};}
+    if(roster.extra.some(x=>x.id===submissionId)||events.some(x=>x.id===submissionId))throw Error('Este identificador de envio já foi usado.');
     if(payments.length>=SETTLEMENT_MAX_ROWS)throw Error('Limite de acertos atingido.');
     const debts=financeDebts(currentExpenses_(events),payments);
-    if(data.cents>financePaymentLimit(debts,PEOPLE,data.from,data.to))throw Error('Valor do acerto excede a dívida disponível.');
+    if(data.cents>financePaymentLimit(debts,roster.members,data.from,data.to))throw Error('Valor do acerto excede a dívida disponível.');
     const now=new Date();sh.appendRow([submissionId,now,member,data.from,data.to,data.cents]);SpreadsheetApp.flush();
     payments.push({id:submissionId,createdAt:now.getTime(),author:member,...data});
-    return {ok:true,...expensePayloadV2_(events,payments)};
+    return {ok:true,...expensePayloadV2_(events,payments,roster)};
   });
 }
