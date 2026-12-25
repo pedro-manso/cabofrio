@@ -371,21 +371,21 @@ body.night #routeGoalPanel .suggest-location-state.is-located .shopping-status{c
 /* Saldos bilaterais do grupo. */
 #expensesPanel{--expense-red:#a83d32;--expense-green:#337348;--expense-blue:#28678f;width:min(550px,calc(100vw - 28px))}
 .night #expensesPanel{--expense-red:#ffb3a2;--expense-green:#b1dfab;--expense-blue:#a3d3f0}
-#expensesPanel .expense-summary{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 20px;border-bottom:1px solid var(--edge)}
-.expense-summary-entry{display:grid;gap:5px;min-width:0;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--outside)}
+#expensesPanel .expense-summary{flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 20px;border-bottom:1px solid var(--edge)}
+.expense-summary-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--outside)}
 .expense-summary-entry>span{font-size:12px;font-weight:800;color:var(--muted)}
-.expense-summary-entry>strong{font-size:clamp(17px,5vw,24px);font-weight:900;letter-spacing:-.045em;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.expense-summary-entry>strong{text-align:right;font-size:clamp(17px,5vw,24px);font-weight:900;letter-spacing:-.045em;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .expense-negative{color:var(--expense-red)}
 .expense-positive{color:var(--expense-green)}
 #expensesPanel .expense-body{padding:10px 20px 20px}
 .expense-status{font-size:11px;line-height:1.4;color:var(--muted);margin:0 0 10px}
 .expense-members{padding:0;margin:0;list-style:none;display:grid;gap:8px}
-.expense-member-row{display:grid;grid-template-columns:minmax(80px,.83fr) 54px minmax(0,1.67fr);gap:10px;align-items:center;min-height:76px;border:1px solid var(--edge);background:var(--paper);border-radius:12px;padding:9px}
-.expense-member-net{font-size:clamp(13px,3.5vw,19px);font-weight:900;color:var(--expense-blue);line-height:1.2;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
-.expense-member-person{display:grid;justify-items:center;gap:4px;align-content:center;min-width:0}
+.expense-member-row{display:grid;grid-template-columns:54px minmax(0,1.67fr) minmax(80px,.83fr);grid-template-areas:'person details net';gap:10px;align-items:center;min-height:76px;border:1px solid var(--edge);background:var(--paper);border-radius:12px;padding:9px}
+.expense-member-net{grid-area:net;text-align:right;font-size:clamp(13px,3.5vw,19px);font-weight:900;color:var(--expense-blue);line-height:1.2;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;min-width:0}
+.expense-member-person{grid-area:person;display:grid;justify-items:center;gap:4px;align-content:center;min-width:0}
 .expense-member-avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--member-color,#557e76);color:#fff8e9;border:1px solid #263b3a30;font-size:15px;letter-spacing:.02em;font-weight:900;line-height:1}
 .expense-member-name{font-size:11px;font-weight:850;text-align:center;line-height:1.1;max-width:100%;overflow-wrap:anywhere}
-.expense-member-details{display:grid;gap:7px;min-width:0}
+.expense-member-details{grid-area:details;display:grid;gap:7px;min-width:0}
 .expense-detail-line{display:flex;align-items:baseline;justify-content:space-between;gap:3px 5px;flex-wrap:wrap;font-size:11px;line-height:1.2;min-width:0}
 .expense-detail-label{color:var(--muted);font-weight:700}
 .expense-detail-amount{font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -394,7 +394,7 @@ body.night #routeGoalPanel .suggest-location-state.is-located .shopping-status{c
   #expensesPanel .expense-summary{padding:10px 10px;gap:7px}
   #expensesPanel .expense-summary-entry{padding:9px 8px}
   #expensesPanel .expense-body{padding:9px 10px 14px}
-  .expense-member-row{grid-template-columns:minmax(66px,.8fr) 46px minmax(0,1.7fr);gap:6px;padding:8px 6px}
+  .expense-member-row{grid-template-columns:46px minmax(0,1.7fr) minmax(66px,.8fr);gap:6px;padding:8px 6px}
   .expense-member-avatar{width:36px;height:36px;font-size:14px}
   .expense-member-name{font-size:10px}
   .expense-detail-line{font-size:10px}
@@ -402,7 +402,7 @@ body.night #routeGoalPanel .suggest-location-state.is-located .shopping-status{c
 }
 @media(max-width:350px){
   #expensesPanel .expense-body{padding-inline:7px}
-  .expense-member-row{grid-template-columns:minmax(61px,.78fr) 40px minmax(0,1.7fr);gap:5px;padding-inline:5px}
+  .expense-member-row{grid-template-columns:40px minmax(0,1.7fr) minmax(61px,.78fr);gap:5px;padding-inline:5px}
   .expense-member-avatar{width:33px;height:33px;font-size:12px}
   .expense-detail-line{font-size:10px}
 }
