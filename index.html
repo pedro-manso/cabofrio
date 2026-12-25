@@ -371,10 +371,10 @@ body.night #routeGoalPanel .suggest-location-state.is-located .shopping-status{c
 /* Saldos bilaterais do grupo. */
 #expensesPanel{--expense-red:#a83d32;--expense-green:#337348;--expense-blue:#28678f;width:min(550px,calc(100vw - 28px))}
 .night #expensesPanel{--expense-red:#ffb3a2;--expense-green:#b1dfab;--expense-blue:#a3d3f0}
-#expensesPanel .expense-summary{flex:none;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:12px 20px;border-bottom:1px solid var(--edge)}
-.expense-summary-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--outside)}
+#expensesPanel .expense-summary{flex:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 20px;border-bottom:1px solid var(--edge)}
+.expense-summary-entry{display:grid;gap:5px;min-width:0;padding:10px 12px;border:1px solid var(--edge);border-radius:12px;background:var(--outside)}
 .expense-summary-entry>span{font-size:12px;font-weight:800;color:var(--muted)}
-.expense-summary-entry>strong{text-align:right;font-size:clamp(17px,5vw,24px);font-weight:900;letter-spacing:-.045em;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.expense-summary-entry>strong{font-size:clamp(17px,5vw,24px);font-weight:900;letter-spacing:-.045em;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .expense-negative{color:var(--expense-red)}
 .expense-positive{color:var(--expense-green)}
 #expensesPanel .expense-body{padding:10px 20px 20px}
@@ -391,8 +391,9 @@ body.night #routeGoalPanel .suggest-location-state.is-located .shopping-status{c
 .expense-detail-amount{font-weight:850;font-variant-numeric:tabular-nums;white-space:nowrap}
 @media(max-width:700px){
   #expensesPanel{width:var(--content-modal-width,calc(100% - 20px))}
-  #expensesPanel .expense-summary{padding:10px 10px;gap:7px}
-  #expensesPanel .expense-summary-entry{padding:9px 8px}
+  #expensesPanel .expense-summary{grid-template-columns:minmax(0,1fr);padding:10px 10px;gap:7px}
+  #expensesPanel .expense-summary-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 8px}
+  #expensesPanel .expense-summary-entry>strong{text-align:right}
   #expensesPanel .expense-body{padding:9px 10px 14px}
   .expense-member-row{grid-template-columns:46px minmax(0,1.7fr) minmax(66px,.8fr);gap:6px;padding:8px 6px}
   .expense-member-avatar{width:36px;height:36px;font-size:14px}
