@@ -34,3 +34,13 @@ Atualize Code.gs no editor e execute diagnosticarGeoapify_ como proprietário pa
 ## Perfil CONVIDADE (somente leitura)
 
 O site oferece o avatar CONVIDADE sem código. Depois de substituir `Code.gs` no projeto Apps Script existente, salve e use **Implantar > Gerenciar implantações > Editar > Nova versão > Implantar**, mantendo a URL `/exec` atual. Não recrie as abas nem altere o código do grupo. O acesso sem código disponibiliza as mesmas consultas de compras (totais agregados), compromissos (nomes de quem leva), sugestões de roteiro e ranking. A coluna de voto individual não é retornada para CONVIDADE, e o perfil não é incluído no ranking nem nas abas. Todos os endpoints de escrita continuam exigindo um participante válido e o código do grupo. Quem possui o link poderá consultar esses dados sem código.
+
+  
+## V1.54 — Despesas compartilhadas
+
+- Na janela **Despesas**, as abas inferiores alternam entre Dívidas (saldos por membro) e Despesas (cadastro e lista expansível).
+- Para cada despesa, o membro autenticado paga o valor integral e escolhe os participantes da divisão. O rateio é igualitário, calculado em centavos inteiros: o resto da divisão é distribuído em centavos seguindo a ordem original dos membros. O pagador pode estar ou não entre os participantes.
+- O Apps Script cria a aba privada **Despesas** na primeira gravação. A estrutura é ID do envio, Data/hora, Pagador, Nome, Valor (centavos) e Membros da divisão (JSON). Não remova, reordene ou edite as colunas. Preserve todas as abas anteriores. O ID impede duplicidades mesmo após falhas de comunicação; a fila local de envios também protege o cadastro até confirmação. Limite técnico: 1.000 despesas, R$ 10.000.000,00 por lançamento.
+- Valores reais são disponibilizados somente aos oito membros que informarem o código do grupo; Convidade não recebe a base financeira e não pode cadastrar. O código compartilhado continua a ser o mecanismo de acesso, não uma senha individual.
+- **Ativação necessária:** substitua Code.gs no Apps Script, salve e edite a implantação de aplicativo da Web já existente escolhendo **Nova versão > Implantar**. Preserve a mesma URL /exec e as propriedades SPREADSHEET_ID/GROUP_CODE. Sem atualizar a implantação, o site exibe a interface mas bloqueia a gravação, sem mostrar saldos falsamente zerados. Não é necessário criar manualmente a aba Despesas.
+- Teste com dois membros autenticados: registre uma despesa real e confirme o mesmo registro em ambos após reabrir o painel. Confira a soma das cotas e os saldos bilaterais. Evite cadastrar valores de teste na planilha de produção; utilize uma planilha de homologação, se disponível.
