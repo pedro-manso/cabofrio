@@ -271,7 +271,7 @@ async function submitExpense(event){
 $('expenseDebtsTab').onclick=()=>setExpenseView('debts');
 $('expenseListTab').onclick=()=>setExpenseView('list');
 for(const id of ['expenseDebtsTab','expenseListTab'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setExpenseView(e.key==='Home'?'debts':e.key==='End'?'list':expenseView==='debts'?'list':'debts',true);}});
-$('expenseNew').onclick=()=>setExpenseForm(expenseForm.hidden);
+$('expenseNew').onclick=()=>{if(!canWrite()||busy)return;setExpenseView('list');setExpenseForm(true);};
 $('expenseCancel').onclick=()=>setExpenseForm(false,true);
 $('expenseSelectAll').addEventListener('change',e=>{for(const input of expenseParticipantInputs())input.checked=e.target.checked;syncExpenseParticipants();});
 expenseForm.addEventListener('submit',submitExpense);
