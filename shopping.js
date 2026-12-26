@@ -26,6 +26,19 @@ function syncFingerprint(value){
 }
 const syncSnapshots=new Map(),syncTimes=new Map();
 let syncDbPromise,financeRequested=false,financeVerified=false;
+let financeRetryTimer=0,financeRetryCount=0;
+function cancelFinanceRetry(){
+  clearTimeout(financeRetryTimer);financeRetryTimer=0;financeRetryCount=0;
+}
+function scheduleFinanceRetry(){
+  if(!expensesPanel.open||financeRetryTimer||syncAuthFailed)return;
+  const wait=Math.min(60000,3000*2**Math.min(5,financeRetryCount++));
+  financeRetryTimer=setTimeout(()=>{
+    financeRetryTimer=0;
+    if(!expensesPanel.open)return;
+    financeRequested=true;flushFinanceRequest();
+  },wait);
+}
 function snapshotDb(){
   if(!syncDbPromise)syncDbPromise=new Promise((resolve,reject)=>{
     const req=indexedDB.open('entre-lagos-snapshots-v1',1);
@@ -116,19 +129,19 @@ async function refreshModule(scope,force=false){
     if(who!==member)return;
     if(scope==='finance'){
       normalizeExpensePayload(data);applyExpensesState(data);financeVerified=expenseReady;
-      if(expenseReady)rememberModule(scope,data);
+      if(expenseReady){cancelFinanceRetry();rememberModule(scope,data);}else scheduleFinanceRetry();
     }else{
       if(!applyMapState(data))throw Error('Mapa indisponível.');
       const {mapReviewReady,routeSearchReady,routeSuggested,mapSuggestions,rankingReady,ranking}=data;
       rememberModule(scope,{ok:true,mapReviewReady,routeSearchReady,routeSuggested,mapSuggestions,rankingReady,ranking});
     }
   }catch(e){
-    if(scope==='finance'){financeVerified=false;expenseIssue=(expenseReady?'Dados locais. ':'')+(syncErrorKind(e)==='auth'?'Perfil indisponível.':'Falha ao atualizar despesas. '+String(e.message||'Verifique sua conexão.'));if(expensesPanel.open)renderExpenses();}
+    if(scope==='finance'){financeVerified=false;const authError=syncErrorKind(e)==='auth';if(authError)syncAuthFailed=true;else scheduleFinanceRetry();expenseIssue=(expenseReady?'Dados locais. ':'')+(authError?'Perfil indisponível.':'Aguardando nova tentativa automática…');if(expensesPanel.open)renderExpenses();}
     else setSyncError(e);
   }finally{busy=false;readSyncActive=false;passiveRefresh=false;updateControls();flushFinanceRequest();}
 }
 function flushFinanceRequest(){
-  if(!financeRequested||!expensesPanel.open||document.hidden||busy||pending||syncAuthFailed)return;
+  if(!financeRequested||!expensesPanel.open||document.hidden||busy||pending||syncAuthFailed||financeRetryTimer)return;
   financeRequested=false;void refreshModule('finance',!financeVerified);
 }
 function requestFinance(){
@@ -137,11 +150,13 @@ function requestFinance(){
   flushFinanceRequest();
 }
 function resetModuleCache(){
+  cancelFinanceRetry();
   syncSnapshots.clear();syncTimes.clear();financeRequested=false;financeVerified=false;
 }
 function refreshVisible(){
   if(!member||!configured||busy||pending||document.hidden||syncAuthFailed)return;
   if(outboxRows.some(x=>!x.blocked)&&confirmed){void drainOutbox(false);return;}
+  if(expensesPanel.open&&financeRetryTimer)return;
   if(expensesPanel.open)return refreshModule('finance',!financeVerified);
   if(!confirmed||panel.open||bringPanel.open)return load(false);
   return refreshModule('map');
@@ -258,7 +273,7 @@ function openReview(interactive=true){if(!member){reviewAfterIdentity=true;ident
 $('reviewRetry').onclick=()=>{if(syncAuthFailed){identify();return;}refreshMapSuggestions(true);};$('goalReview').onclick=()=>openReview(true);$('reviewClose').onclick=()=>reviewPanel.close();
 setInterval(refreshVisible,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisible();});
-window.addEventListener('online',refreshVisible);
+window.addEventListener('online',()=>{cancelFinanceRetry();refreshVisible();});
 setInterval(()=>{if(financeRequested&&!document.hidden)flushFinanceRequest();},1000);
 function bringCurrent(id){return Object.hasOwn(bringDraft,id)?bringDraft[id]:votes[id]?.own??null;}
 function updateBringControls(){const n=Object.keys(bringDraft).length;$('bringDraftCount').textContent=n?n+' alteração(ões) a confirmar.':'Nenhuma alteração pendente.';bringSubmit.disabled=!canWrite()||!configured||!confirmed||busy||!n;bringSubmit.textContent=busy?'Aguarde…':'Confirmar o que vou levar';bringList.querySelectorAll('button').forEach(b=>{b.disabled=(busy&&!readSyncActive)||!canWrite()||configured&&!confirmed||b.dataset.itemId?.startsWith('extra-')&&!extraReady;});updateExtraControls();}
@@ -757,8 +772,7 @@ function renderExpenseHistory(){
 function renderExpenseUtility(){if(expenseTool==='simplify')renderExpenseSimplify();else if(expenseTool==='settle')renderExpenseSettle();else if(expenseTool==='export')renderExpenseExport();else if(expenseTool==='history')renderExpenseHistory();}
 function expenseWritable(){return financeVerified&&canFinance()&&expenseReady&&expenseAdvanced&&configured&&!busy&&pending===null;}
 function updateExpenseControls(){
-  const retryFinance=$('expenseReadRetry');
-  if(retryFinance){retryFinance.hidden=financeVerified||busy||!configured||isGuest();retryFinance.onclick=()=>{syncTimes.delete('finance');if(syncAuthFailed)void load(false);else requestFinance();};}
+
   const allowed=canFinance(),writable=expenseWritable();
   $('expenseAddMember').disabled=!allowed;$('expenseAddMember').title='Adicionar novo membro';
   const memberBlock=expenseMemberBlockReason(),memberAvailability=$('expenseMemberAvailability');
@@ -857,7 +871,7 @@ if($('expenseGroupExportDialog')){
   $('expenseGroupExportClose').onclick=()=>$('expenseGroupExportDialog').close();
   $('expenseGroupExportCopy').onclick=copyGroupExpenseExport;
 }
-expensesLaunch.onclick=openExpenses;$('expensesClose').onclick=()=>expensesPanel.close();expensesPanel.addEventListener('close',()=>{if($('expenseGroupExportDialog')?.open)$('expenseGroupExportDialog').close();closeExpenseAddMenu();expensesLaunch.setAttribute('aria-expanded','false');if(expenseView==='editor')setExpenseView('list');});
+expensesLaunch.onclick=openExpenses;$('expensesClose').onclick=()=>expensesPanel.close();expensesPanel.addEventListener('close',()=>{cancelFinanceRetry();financeRequested=false;if($('expenseGroupExportDialog')?.open)$('expenseGroupExportDialog').close();closeExpenseAddMenu();expensesLaunch.setAttribute('aria-expanded','false');if(expenseView==='editor')setExpenseView('list');});
 
 function openShopping(){if(confirmed&&Date.now()-(syncTimes.get('core')||0)>15000)void load(false);if(!member){openAfterIdentity=true;identify();return;}if(!panel.open){openContentModal(panel);launch.setAttribute('aria-expanded','true');}}
 launch.onclick=openShopping;$('shoppingClose').onclick=()=>panel.close();panel.addEventListener('close',()=>launch.setAttribute('aria-expanded','false'));
