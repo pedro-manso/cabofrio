@@ -344,7 +344,10 @@ function renderExpensePayments(){
   const byPayer=new Map();
   for(const p of [...expensePayments].sort(compareFinanceDates)){if(!byPayer.has(p.from))byPayer.set(p.from,[]);byPayer.get(p.from).push(p);}
   for(const [payer,payments] of byPayer){
-    const group=node('section',undefined,'expense-payment-group');group.append(node('h4',expenseDisplayName(payer)));
+    const group=node('section',undefined,'expense-payment-group'),heading=node('h4',undefined,'expense-payment-group-heading');
+    const total=payments.reduce((sum,p)=>sum+p.cents,0);
+    heading.append(node('span',expenseDisplayName(payer)),node('strong','Total: '+expenseAmount(total),'expense-payment-amount expense-payment-total'));
+    group.append(heading);
     for(const p of payments){
       const row=node('div',undefined,'expense-payment-row'),info=node('div',undefined,'expense-payment-info');
       info.append(node('span','Pagou a '+expenseDisplayName(p.to)),node('small',expenseDisplayDate(p.date)));
