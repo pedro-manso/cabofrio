@@ -293,11 +293,30 @@ function renderExpensePayments(){
     }list.append(group);
   }
 }
+
+function closeExpenseAddMenu(restoreFocus=false){
+  const menu=$('expenseAddMenu'),button=$('expenseNew');
+  if(menu.hidden)return;
+  menu.hidden=true;button.setAttribute('aria-expanded','false');
+  if(restoreFocus&&!button.hidden&&!button.disabled)button.focus();
+}
+function toggleExpenseAddMenu(){
+  const menu=$('expenseAddMenu'),button=$('expenseNew');
+  if(!canFinance()||busy)return;
+  if(!menu.hidden){closeExpenseAddMenu(true);return;}
+  menu.hidden=false;button.setAttribute('aria-expanded','true');
+  const first=menu.querySelector('button:not(:disabled)');first?.focus();
+}
+function openNewExpense(){
+  closeExpenseAddMenu();
+  if(!canFinance()||busy)return;
+  if(expenseEditing)resetExpenseEditor();setExpenseTool(expenseMode,true);setExpenseForm(true);
+}
 function setExpenseView(view,focus=false){
   if(!['debts','list','editor'].includes(view))return;
   expenseView=view;const debtsView=view==='debts',listView=view==='list',editingView=view==='editor';
   $('expensesSummary').hidden=!debtsView;$('expenseDebtsView').hidden=!debtsView;$('expenseListView').hidden=!listView;expenseForm.hidden=!editingView;
-  $('expenseNew').setAttribute('aria-expanded',String(editingView));
+  closeExpenseAddMenu();
   for(const [id,selected] of [['expenseDebtsTab',debtsView],['expenseListTab',listView]]){
     const tab=$(id);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected||editingView&&id==='expenseListTab'?0:-1;if(selected&&focus)tab.focus();
   }
@@ -393,7 +412,12 @@ function editExpense(e){if(!expenseAdvanced||e.payer!==member||busy)return;reset
 function expenseSettlementPair(){const other=$('expenseSettleMember').value;return $('expenseSettleDirection').value==='sent'?{from:member,to:other}:{from:other,to:member};}
 function expenseLimit(){const {from,to}=expenseSettlementPair();return expenseReady&&financePeople.includes(from)&&financePeople.includes(to)&&from!==to?financePaymentLimit(expenseAllDebts(),financePeople,from,to):0;}
 function fillExpenseMemberSelects(){
-  for(const [id,options] of [['expenseSettleMember',financePeople.filter(x=>x!==member)],['expenseExportMember',financePeople]]){const select=$(id),prev=select.value;select.replaceChildren();for(const n of options){const o=node('option',expenseDisplayName(n));o.value=n;select.append(o);}select.value=options.includes(prev)?prev:options.includes(member)?member:options[0]||'';}
+  for(const [id,options] of [['expenseSettleMember',financePeople.filter(x=>x!==member)],['expenseExportMember',financePeople]]){
+    const select=$(id),prev=select.value,isPayment=id==='expenseSettleMember';select.replaceChildren();
+    if(isPayment){const prompt=node('option','Selecione um membro');prompt.value='';select.append(prompt);}
+    for(const n of options){const o=node('option',expenseDisplayName(n));o.value=n;select.append(o);}
+    select.value=options.includes(prev)?prev:isPayment?'':options.includes(member)?member:options[0]||'';
+  }
 }
 function expenseToolRow(title,info,amount){const row=node('div',undefined,'expense-tool-row'),desc=node('div');desc.append(node('strong',title));if(info)desc.append(node('small',info));row.append(desc);if(amount!==undefined)row.append(node('strong',amount));return row;}
 function renderExpenseSimplify(){
@@ -404,17 +428,17 @@ function renderExpenseSimplify(){
   for(const x of transfers){const row=expenseToolRow(expenseFirstName(x.debtor)+' → '+expenseFirstName(x.creditor),'Transferência sugerida',expenseAmount(x.cents));target.append(row);}
 }
 function showPaymentNotice(message){const status=$('expensePaymentNotice');status.textContent=message;status.hidden=!message;}
-function openPaymentDialog(payment=null){
+function openPaymentDialog(payment=null,directed=false){
   if(!expenseWritable()||payment&&(!expenseDatesReady||payment.from!==member&&payment.to!==member))return;
   expensePaymentEditing=payment?{paymentId:payment.id,expectedRevision:payment.dateRevision}:null;
-  const dialog=$('expensePaymentDialog'),form=$('expensePaymentForm');form.reset();fillExpenseMemberSelects();
+  const dialog=$('expensePaymentDialog'),form=$('expensePaymentForm');form.reset();fillExpenseMemberSelects();$('expenseSettleMember').value='';$('expenseSettleDirection').value='sent';$('expenseSettleDirectionLabel').hidden=directed;$('expenseSettleDirection').hidden=directed;
   $('expensePaymentDialogTitle').textContent=payment?'Editar data do pagamento':'Registrar pagamento';
   $('expensePaymentEditSummary').hidden=!payment;$('expensePaymentEditSummary').textContent=payment?expenseDisplayName(payment.from)+' → '+expenseDisplayName(payment.to)+' · '+expenseAmount(payment.cents):'';
   $('expenseSettlePane').hidden=!!payment;$('expenseSettleDate').value=payment?payment.date:expenseLocalDate();$('expenseSettleStatus').textContent='';$('expenseSettleSave').textContent=payment?'Salvar data':'Registrar pagamento';
-  showPaymentNotice('');renderExpenseSettle();dialog.showModal();(payment?$('expenseSettleDate'):$('expenseSettleDirection')).focus();
+  showPaymentNotice('');renderExpenseSettle();dialog.showModal();(payment?$('expenseSettleDate'):directed?$('expenseSettleMember'):$('expenseSettleDirection')).focus();
 }
 function renderExpenseSettle(){
-  const limit=expenseLimit();$('expenseSettleLimit').textContent=expenseReady?'Valor disponível para acerto: '+expenseAmount(limit):expenseAvailability();updateExpenseControls();
+  const limit=expenseLimit();$('expenseSettleMemberLabel').textContent=$('expenseSettleDirection').value==='sent'?'Para quem?':'De quem?';$('expenseSettleLimit').textContent=expenseReady?(!$('expenseSettleMember').value?'Selecione o membro.':'Valor disponível para acerto: '+expenseAmount(limit)):expenseAvailability();updateExpenseControls();
 }
 function expenseExportReport(who){
   if(!expenseReady||!financePeople.includes(who))return '';
@@ -445,7 +469,7 @@ function expenseWritable(){return canFinance()&&expenseReady&&expenseAdvanced&&c
 function updateExpenseControls(){
   const allowed=canFinance(),writable=expenseWritable();
   $('expenseAddMember').disabled=!writable||!expenseProfilesReady;$('expenseAddMember').title=expenseProfilesReady?'Adicionar novo membro':'Atualize o Apps Script para cadastrar novos membros.';
-  $('expenseNew').hidden=!allowed;$('expenseNew').disabled=busy;
+  $('expenseNew').hidden=!allowed;$('expenseNew').disabled=busy;$('expenseNew').parentElement.classList.toggle('has-expense-add',allowed);$('expenseAddExpense').disabled=!allowed||busy;$('expenseAddPayment').disabled=!writable;if(!allowed||busy)closeExpenseAddMenu();
   $('expenseSubmit').disabled=!writable;
   $('expenseDate').readOnly=!expenseDatesReady;$('expenseDateHint').hidden=expenseDatesReady||!expenseReady;
   for(const control of expenseForm.querySelectorAll('input,select'))control.disabled=busy||!allowed;
@@ -492,7 +516,18 @@ async function submitExpenseSettlement(event){
 }
 $('expenseDebtsTab').onclick=()=>setExpenseView('debts');$('expenseListTab').onclick=()=>setExpenseView('list');
 for(const id of ['expenseDebtsTab','expenseListTab'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setExpenseView(e.key==='Home'?'debts':e.key==='End'?'list':id==='expenseDebtsTab'?'list':'debts',true);}});
-$('expenseNew').onclick=()=>{if(!canFinance()||busy)return;if(expenseEditing)resetExpenseEditor();setExpenseTool(expenseMode,true);setExpenseForm(true);};
+$('expenseNew').onclick=toggleExpenseAddMenu;
+$('expenseAddExpense').onclick=openNewExpense;
+$('expenseAddPayment').onclick=()=>{closeExpenseAddMenu();if(!expenseWritable())return;setExpenseView('debts');openPaymentDialog(null,true);};
+$('expenseAddMenu').addEventListener('keydown',e=>{
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeExpenseAddMenu(true);return;}
+  if(e.key==='Tab'){closeExpenseAddMenu();return;}
+  if(!['ArrowUp','ArrowDown','Home','End'].includes(e.key))return;
+  e.preventDefault();const buttons=[...$('expenseAddMenu').querySelectorAll('button:not(:disabled)')];if(!buttons.length)return;
+  const i=buttons.indexOf(document.activeElement),next=e.key==='Home'?0:e.key==='End'?buttons.length-1:(i+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;buttons[next].focus();
+});
+document.addEventListener('click',e=>{if(!$('expenseAddMenu').hidden&&!$('expenseAddMenu').contains(e.target)&&!$('expenseNew').contains(e.target))closeExpenseAddMenu();});
+expensesPanel.addEventListener('cancel',e=>{if(!$('expenseAddMenu').hidden){e.preventDefault();closeExpenseAddMenu(true);}});
 $('expenseCancel').onclick=()=>setExpenseForm(false,true);
 $('expenseSelectAll').addEventListener('change',e=>{for(const input of expenseParticipantInputs())input.checked=e.target.checked;syncExpenseParticipants();});
 $('expenseValue').addEventListener('input',updateAllocationPreview);
@@ -512,7 +547,7 @@ $('expenseCopy').onclick=async()=>{const value=$('expenseExportText').value;if(!
 $('expenseWhatsApp').onclick=()=>{const value=$('expenseExportText').value;if(!value)return;const encoded=encodeURIComponent(value);if(encoded.length>10000){$('expenseExportStatus').textContent='Resumo longo: copie o texto e cole no WhatsApp após escolher o contato.';window.open('https://wa.me/','_blank','noopener,noreferrer');}else window.open('https://wa.me/?text='+encoded,'_blank','noopener,noreferrer');};
 expenseForm.addEventListener('submit',submitExpense);buildExpenseParticipants();fillExpenseMemberSelects();setExpenseTool('equal',true);
 function openExpenses(){if(!member){expensesAfterIdentity=true;if(!dialog.open)identify();return;}renderExpenses();if(!expensesPanel.open){openContentModal(expensesPanel);expensesLaunch.setAttribute('aria-expanded','true');}if(configured&&!isGuest()&&!busy&&!pending)void load(false);}
-expensesLaunch.onclick=openExpenses;$('expensesClose').onclick=()=>expensesPanel.close();expensesPanel.addEventListener('close',()=>{expensesLaunch.setAttribute('aria-expanded','false');if(expenseView==='editor')setExpenseView('list');});
+expensesLaunch.onclick=openExpenses;$('expensesClose').onclick=()=>expensesPanel.close();expensesPanel.addEventListener('close',()=>{closeExpenseAddMenu();expensesLaunch.setAttribute('aria-expanded','false');if(expenseView==='editor')setExpenseView('list');});
 
 function openShopping(){if(!member){openAfterIdentity=true;identify();return;}if(!panel.open){openContentModal(panel);launch.setAttribute('aria-expanded','true');}}
 launch.onclick=openShopping;$('shoppingClose').onclick=()=>panel.close();panel.addEventListener('close',()=>launch.setAttribute('aria-expanded','false'));
