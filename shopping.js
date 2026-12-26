@@ -445,6 +445,14 @@ async function deleteExpense(e){
 }
 function expenseSettlementPair(){const other=$('expenseSettleMember').value;return $('expenseSettleDirection').value==='sent'?{from:member,to:other}:{from:other,to:member};}
 function expenseLimit(){const {from,to}=expenseSettlementPair();return expenseReady&&financePeople.includes(from)&&financePeople.includes(to)&&from!==to?financePaymentLimit(expenseAllDebts(),financePeople,from,to):0;}
+function preferredSettlementDirection(debts,roster,viewer,other,current='sent'){
+  if(!roster.includes(viewer)||!roster.includes(other)||viewer===other)return current;
+  const sent=financePaymentLimit(debts,roster,viewer,other),received=financePaymentLimit(debts,roster,other,viewer);
+  if(sent>0&&received===0)return 'sent';if(received>0&&sent===0)return 'received';return current;
+}
+function chooseSettlementDirection(){
+  const direction=$('expenseSettleDirection');if(expenseReady)direction.value=preferredSettlementDirection(expenseAllDebts(),financePeople,member,$('expenseSettleMember').value,direction.value);renderExpenseSettle();
+}
 function fillExpenseMemberSelects(){
   for(const [id,options] of [['expenseSettleMember',financePeople.filter(x=>x!==member)],['expenseExportMember',financePeople]]){
     const select=$(id),prev=select.value,isPayment=id==='expenseSettleMember';select.replaceChildren();
@@ -462,18 +470,22 @@ function renderExpenseSimplify(){
   for(const x of transfers){const row=expenseToolRow(expenseFirstName(x.debtor)+' → '+expenseFirstName(x.creditor),'Transferência sugerida',expenseAmount(x.cents));target.append(row);}
 }
 function showPaymentNotice(message){const status=$('expensePaymentNotice');status.textContent=message;status.hidden=!message;}
-function openPaymentDialog(payment=null,directed=false){
+function openPaymentDialog(payment=null){
   if(!expenseWritable()||payment&&(!expenseDatesReady||payment.from!==member&&payment.to!==member))return;
   expensePaymentEditing=payment?{paymentId:payment.id,expectedRevision:payment.dateRevision}:null;
-  const dialog=$('expensePaymentDialog'),form=$('expensePaymentForm');form.reset();fillExpenseMemberSelects();$('expenseSettleMember').value='';$('expenseSettleDirection').value='sent';$('expenseSettleDirectionLabel').hidden=directed;$('expenseSettleDirection').hidden=directed;
+  const dialog=$('expensePaymentDialog'),form=$('expensePaymentForm');form.reset();fillExpenseMemberSelects();$('expenseSettleMember').value='';$('expenseSettleDirection').value='sent';$('expenseSettleDirectionLabel').hidden=false;$('expenseSettleDirection').hidden=false;
   $('expensePaymentDialogTitle').textContent=payment?'Editar data do pagamento':'Registrar pagamento';
   $('expensePaymentEditSummary').hidden=!payment;$('expensePaymentEditSummary').textContent=payment?expenseDisplayName(payment.from)+' → '+expenseDisplayName(payment.to)+' · '+expenseAmount(payment.cents):'';
   $('expenseSettlePane').hidden=!!payment;$('expenseSettleDate').value=payment?payment.date:expenseLocalDate();$('expenseSettleStatus').textContent='';$('expenseSettleSave').textContent=payment?'Salvar data':'Registrar pagamento';
   showPaymentNotice('');renderExpenseSettle();dialog.showModal();(payment?$('expenseSettleDate'):$('expensePaymentDialogTitle')).focus({preventScroll:true});
 }
-function renderExpenseSettle(){
-  const limit=expenseLimit();$('expenseSettleMemberLabel').textContent=$('expenseSettleDirection').value==='sent'?'Para quem?':'De quem?';$('expenseSettleLimit').textContent=expenseReady?(!$('expenseSettleMember').value?'Selecione o membro.':'Valor disponível para acerto: '+expenseAmount(limit)):expenseAvailability();updateExpenseControls();
+function updateExpenseSettleHint(limit){
+  const other=$('expenseSettleMember').value,sent=$('expenseSettleDirection').value==='sent';$('expenseSettleMemberLabel').textContent=sent?'Para quem?':'De quem?';
+  const hint=$('expenseSettleLimit');if(!expenseReady){hint.textContent=expenseAvailability();return;}if(!other){hint.textContent='Selecione o membro.';return;}
+  const opposite=limit===0&&expenseReady&&financePeople.includes(other)&&financePeople.includes(member)&&other!==member?financePaymentLimit(expenseAllDebts(),financePeople,sent?other:member,sent?member:other):0;
+  hint.textContent='Valor disponível para acerto: '+expenseAmount(limit)+(limit===0?(opposite>0?' · Existe saldo na direção '+(sent?'Recebi':'Eu paguei')+'.':' · Não há saldo em aberto entre esses perfis.'): '');
 }
+function renderExpenseSettle(){updateExpenseControls();}
 function expenseExportReport(who){
   if(!expenseReady||!financePeople.includes(who))return '';
   const lines=['Entre Lagos — Despesas de '+expenseDisplayName(who),''];
@@ -513,7 +525,7 @@ function updateExpenseControls(){
   for(const control of expenseForm.querySelectorAll('input,select'))control.disabled=busy||!allowed;
   for(const box of expenseParticipantInputs())allocationInput(box.value).disabled=busy||!allowed||expenseMode==='equal'||!box.checked;
   $('expenseCancel').disabled=busy;
-  const limit=expenseLimit(),entered=parseExpenseCents($('expenseSettleValue').value),dateOK=validExpenseDate($('expenseSettleDate').value);
+  const limit=expenseLimit(),entered=parseExpenseCents($('expenseSettleValue').value),dateOK=validExpenseDate($('expenseSettleDate').value);updateExpenseSettleHint(limit);
   $('expenseSettleDate').readOnly=!expenseDatesReady;$('expenseSettleDateHint').hidden=expenseDatesReady||!expenseReady;
   for(const input of $('expensePaymentForm').querySelectorAll('input,select'))input.disabled=busy||!allowed;
   $('expenseSettleSave').disabled=!writable||!dateOK||(expensePaymentEditing?!expenseDatesReady:entered===null||entered>limit);$('expenseSettleFull').disabled=!writable||limit===0;$('expensePaymentCancel').disabled=busy;
@@ -555,7 +567,7 @@ $('expenseDebtsTab').onclick=()=>setExpenseView('debts');$('expenseListTab').onc
 for(const id of ['expenseDebtsTab','expenseListTab'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setExpenseView(e.key==='Home'?'debts':e.key==='End'?'list':id==='expenseDebtsTab'?'list':'debts',true);}});
 $('expenseNew').onclick=toggleExpenseAddMenu;
 $('expenseAddExpense').onclick=openNewExpense;
-$('expenseAddPayment').onclick=()=>{closeExpenseAddMenu();if(!expenseWritable())return;setExpenseView('debts');openPaymentDialog(null,true);};
+$('expenseAddPayment').onclick=()=>{closeExpenseAddMenu();if(!expenseWritable())return;setExpenseView('debts');openPaymentDialog();};
 $('expenseAddMenu').addEventListener('keydown',e=>{
   if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeExpenseAddMenu(true);return;}
   if(e.key==='Tab'){closeExpenseAddMenu();return;}
@@ -571,7 +583,7 @@ $('expenseValue').addEventListener('input',updateAllocationPreview);
 for(const b of expenseForm.querySelectorAll('[data-expense-tool]'))b.onclick=()=>{if(!busy){setExpenseTool(b.dataset.expenseTool);if(b.dataset.expenseTool==='members')$('expenseSelectAll').focus();}};
 $('expenseToggleSimplify').onclick=()=>{expenseSimplified=!expenseSimplified;renderExpenses();};
 $('expenseApplySimplify').onclick=()=>{expenseSimplified=true;renderExpenses();setExpenseView('debts');};
-$('expenseSettleMember').onchange=renderExpenseSettle;$('expenseSettleDirection').onchange=renderExpenseSettle;$('expenseSettleValue').oninput=updateExpenseControls;
+$('expenseSettleMember').onchange=chooseSettlementDirection;$('expenseSettleDirection').onchange=renderExpenseSettle;$('expenseSettleValue').oninput=updateExpenseControls;
 $('expenseSettleFull').onclick=()=>{const limit=expenseLimit();if(limit>0){$('expenseSettleValue').value=expenseDecimal(limit);updateExpenseControls();}};
 $('expensePaymentForm').addEventListener('submit',submitExpenseSettlement);
 $('expenseSettleDate').oninput=updateExpenseControls;
