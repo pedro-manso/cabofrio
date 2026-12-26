@@ -84,9 +84,29 @@ async function readModule(scope,budget){
   const response=await rpc('load',{sync:{version:1,scope,known:syncManifest(base)}},budget);
   return mergeModule(scope,base,response);
 }
+let cachedGoals=false,loginGeneration=0,goalTimer=0;
+function queueGoals(generation,wait=250){
+  if(generation!==loginGeneration)return;
+  clearTimeout(goalTimer);
+  goalTimer=setTimeout(async()=>{
+    if(generation!==loginGeneration||!member||syncAuthFailed||confirmed)return;
+    if(busy||pending||document.hidden){queueGoals(generation,1000);return;}
+    await load(false);
+    if(!confirmed&&!syncAuthFailed)queueGoals(generation,8000);
+  },wait);
+}
+async function startMemberSync(){
+  const generation=loginGeneration,who=member;
+  void restoreModule('core',who);void restoreModule('map',who);
+  void restoreModule('finance',who);
+  if(profileRequest)await profileRequest;
+  if(generation!==loginGeneration||member!==who)return;
+  if(!financeVerified&&!busy&&!pending&&!document.hidden)await refreshModule('finance',true);
+  queueGoals(generation);
+}
 function showCachedCore(r){
   if(!validateState(r)||!validExtras(r))return;
-  votes=r.votes;extras=r.extras.map(x=>({...x,category:x.type}));order=sortOrder(votes);
+  cachedGoals=true;votes=r.votes;extras=r.extras.map(x=>({...x,category:x.type}));order=sortOrder(votes);
   render();renderBring();say('Dados locais · sincronizando…');
 }
 async function restoreModule(scope,who){
@@ -99,11 +119,11 @@ async function restoreModule(scope,who){
     if(scope==='map'&&!confirmed&&(!lastMapSync||lastMapSync.getTime()<saved.time)){
       applyMapState(saved.data);lastMapSync=new Date(saved.time);
     }
-    if(scope==='finance'&&!financeVerified&&expensesPanel.open&&saved.data.financeMember===who){
+    if(scope==='finance'&&!financeVerified&&saved.data.financeMember===who){
       normalizeExpensePayload(saved.data);applyExpensesState(saved.data);
-      expenseIssue='Dados locais · aguardando sincronização';renderExpenses();
+      expenseIssue='Dados locais · aguardando sincronização';if(expensesPanel.open)renderExpenses();
     }
-    syncSnapshots.set(scope,saved.data);
+    syncSnapshots.set(scope,saved.data);if(scope!=='finance')updateGoals();
   }catch{}
 }
 async function refreshModule(scope,force=false){
@@ -129,7 +149,7 @@ async function refreshModule(scope,force=false){
     if(who!==member)return;
     if(scope==='finance'){
       normalizeExpensePayload(data);applyExpensesState(data);financeVerified=expenseReady;
-      if(expenseReady){cancelFinanceRetry();rememberModule(scope,data);}else scheduleFinanceRetry();
+      if(expenseReady){cancelFinanceRetry();rememberProfiles(financePeople.slice(people.length));rememberModule(scope,data);if(!confirmed&&validateState(data)&&data.mapReviewReady===true){applyState(data,false);render();renderBring();void updateOutbox();}}else scheduleFinanceRetry();
     }else{
       if(!applyMapState(data))throw Error('Mapa indisponível.');
       const {mapReviewReady,routeSearchReady,routeSuggested,mapSuggestions,rankingReady,ranking}=data;
@@ -141,7 +161,7 @@ async function refreshModule(scope,force=false){
   }finally{busy=false;readSyncActive=false;passiveRefresh=false;updateControls();flushFinanceRequest();}
 }
 function flushFinanceRequest(){
-  if(!financeRequested||!expensesPanel.open||document.hidden||busy||pending||syncAuthFailed||financeRetryTimer)return;
+  if(!financeRequested||!expensesPanel.open||document.hidden||busy||pending||profileRequest||syncAuthFailed||financeRetryTimer)return;
   financeRequested=false;void refreshModule('finance',!financeVerified);
 }
 function requestFinance(){
@@ -150,6 +170,7 @@ function requestFinance(){
   flushFinanceRequest();
 }
 function resetModuleCache(){
+  loginGeneration++;clearTimeout(goalTimer);cachedGoals=false;
   cancelFinanceRetry();
   syncSnapshots.clear();syncTimes.clear();financeRequested=false;financeVerified=false;
 }
@@ -158,7 +179,7 @@ function refreshVisible(){
   if(outboxRows.some(x=>!x.blocked)&&confirmed){void drainOutbox(false);return;}
   if(expensesPanel.open&&financeRetryTimer)return;
   if(expensesPanel.open)return refreshModule('finance',!financeVerified);
-  if(!confirmed||panel.open||bringPanel.open)return load(false);
+  if(!confirmed||panel.open||bringPanel.open||Date.now()-(syncTimes.get('core')||0)>90000)return load(false);
   return refreshModule('map');
 }
 
@@ -248,7 +269,7 @@ for(const item of entries){const row=node('div',undefined,'shopping-item');row.d
 const tally=node('span',undefined,'shopping-tally'),v=votes[item.id]||{yes:0,no:0};tally.setAttribute('aria-label',v.yes+' votos Quero, '+v.no+' votos Não quero');function badge(val,positive){const badge=node('span',undefined,positive?'yes':'no'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Zm0 0 5-8c2 0 3 1 3 3l-1 5h5a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7');if(!positive)path.setAttribute('transform','rotate(180 12 12)');svg.append(path);badge.append(svg,node('span',String(val)));badge.title=val+(positive?' votos Quero registrados':' votos Não quero registrados');return badge;}tally.append(badge(v.yes,true),badge(v.no,false));row.append(tally,controls);group.append(row);}list.append(group);}scroll.scrollTop=top;updateControls();}
 function reviewProgress(rows,who){const others=rows.filter(s=>s.author!==who),done=others.filter(s=>typeof s.own==='boolean').length;return {done,total:others.length,complete:others.length>0&&done===others.length};}
 function goalState(data,routeDone,reviewDone=false){const shopping=categoryProgress(data),bringing=allBring().filter(x=>data[x.id]?.own===true).length;return {shopping,bringing,route:routeDone===true,review:reviewDone===true,total:Number(shopping.complete)+Number(bringing>0)+Number(routeDone===true)+Number(reviewDone===true)};}
-function updateGoals(){const review=reviewProgress(mapSuggestions,member),p=goalState(confirmed?votes:{},confirmed&&routeSuggested,confirmed&&mapReviewReady&&review.complete),states=[['goalShopping',p.shopping.complete,confirmed?p.shopping.done+'/'+p.shopping.total+' categorias':'—'],['goalBring',p.bringing>0,confirmed?p.bringing+' '+(p.bringing===1?'item':'itens'):'—'],['goalRoute',p.route,confirmed&&routeGoalReady?(p.route?'Confirmado':'Pendente'):'—'],['goalReview',p.review,confirmed&&mapReviewReady?(review.total?review.done+'/'+review.total:'Sem sugestões'):'—']];for(const [id,done,label] of states){const btn=$(id);btn.classList.toggle('goal-complete',done);$(id+'Progress').textContent=label;btn.setAttribute('aria-label',btn.querySelector('.goal-label').textContent+': '+(done?'concluído':'pendente'));}$('goalTotal').textContent=p.total+'/4';const therm=$('goalThermometer');therm.style.setProperty('--goal-fill',(p.total/4*100)+'%');therm.classList.toggle('has-progress',p.total>0);$('goalTrack').setAttribute('aria-valuenow',String(p.total));$('goalTrack').setAttribute('aria-valuetext',p.total+' de 4 objetivos concluídos');updatePlaceControls();}
+function updateGoals(){const hasProgress=confirmed||cachedGoals,review=reviewProgress(mapSuggestions,member),p=goalState(hasProgress?votes:{},hasProgress&&routeSuggested,hasProgress&&mapReviewReady&&review.complete),states=[['goalShopping',p.shopping.complete,hasProgress?p.shopping.done+'/'+p.shopping.total+' categorias':'—'],['goalBring',p.bringing>0,hasProgress?p.bringing+' '+(p.bringing===1?'item':'itens'):'—'],['goalRoute',p.route,hasProgress&&routeGoalReady?(p.route?'Confirmado':'Pendente'):'—'],['goalReview',p.review,hasProgress&&mapReviewReady?(review.total?review.done+'/'+review.total:'Sem sugestões'):'—']];for(const [id,done,label] of states){const btn=$(id);btn.classList.toggle('goal-complete',done);$(id+'Progress').textContent=label;btn.setAttribute('aria-label',btn.querySelector('.goal-label').textContent+': '+(done?'concluído':'pendente'));}$('goalTotal').textContent=hasProgress?p.total+'/4':'—/4';const therm=$('goalThermometer');therm.style.setProperty('--goal-fill',(p.total/4*100)+'%');therm.classList.toggle('has-progress',p.total>0);$('goalTrack').setAttribute('aria-valuenow',String(p.total));$('goalTrack').setAttribute('aria-valuetext',p.total+' de 4 objetivos concluídos');updatePlaceControls();}
 function openRouteGoal(){if(!member){routeAfterIdentity=true;identify();return;}if(!canWrite()){openReview(true);return;}updateGoals();routeGoalStatus.textContent=routeHint();if(!routeGoalPanel.open)openContentModal(routeGoalPanel);}
 $('goalShopping').onclick=openShopping;$('goalBring').onclick=openBring;$('goalRoute').onclick=openRouteGoal;$('routeGoalClose').onclick=()=>routeGoalPanel.close();
 const placeForm=$('placeSearchForm'),placeInput=$('placeQuery'),placeSearchBtn=$('placeSearchBtn'),placeList=$('placeResults'),reviewPanel=$('reviewPanel'),reviewList=$('reviewList'),reviewStatus=$('reviewStatus'),pickBtn=$('pickSuggestionPoint');
@@ -423,6 +444,7 @@ function applyExpensesState(response){
     expenseReady=true;expenseAdvanced=payload.advanced;expenseProfilesReady=payload.profiles;expenseMemberEvents=payload.profileEvents;expenseDatesReady=payload.dates;expenseDeleteReady=payload.deletes;expenseOverpaymentReady=payload.overpayments;expensePaymentDateEvents=payload.dateEvents;
     if(JSON.stringify(financePeople)!==JSON.stringify(payload.roster)){financePeople=[...payload.roster];buildExpenseParticipants(true);fillExpenseMemberSelects();}
     expenseRecords=payload.records;expensePayments=payload.payments;expenseEvents=payload.events;
+    if(payload.profiles&&response.expenseMembers&&response!==syncSnapshots.get('finance')&&financeVerified)rememberProfiles(payload.roster.slice(people.length));
     expenseIssue=expenseAdvanced?'':'Atualize a implantação do Apps Script para habilitar os novos rateios e acertos.';
   }catch(e){expenseReady=false;expenseAdvanced=false;expenseProfilesReady=false;expenseDatesReady=false;expenseDeleteReady=false;expenseOverpaymentReady=false;expensePaymentDateEvents=[];expenseRecords=[];expensePayments=[];expenseEvents=[];expenseIssue=isGuest()?'Entre como membro para consultar despesas.':response?.expensesReady===false?'Não foi possível consultar as despesas.':'Atualize a implantação do Apps Script ou consulte novamente as despesas.';}
   if(expenseReady&&response.ok&&response.expensesReady&&!response.votes&&financeVerified)rememberModule('finance',response);
@@ -893,7 +915,22 @@ window.addEventListener('resize',()=>{if(dialog.open)syncIdentityViewport();});
 window.visualViewport?.addEventListener('resize',()=>{if(dialog.open)syncIdentityViewport();});
 window.visualViewport?.addEventListener('scroll',()=>{if(dialog.open)syncIdentityViewport();});
 identityMobile.addEventListener('change',()=>{if(dialog.open)syncIdentityViewport();});
-let identityExtraProfiles=[];
+let identityExtraProfiles=[],profileRequest=null,profileRevision=0;
+const profileKey='entre-lagos:profiles:v1:'+endpoint;
+function validProfileList(names){
+  return Array.isArray(names)&&names.length<=64&&names.every(n=>validFinanceName(n)&&!people.some(p=>financeNameKey(p)===financeNameKey(n)))&&new Set(names.map(financeNameKey)).size===names.length;
+}
+function rememberProfiles(names){
+  if(!validProfileList(names))return;
+  profileRevision++;identityExtraProfiles=[...names];
+  try{localStorage.setItem(profileKey,JSON.stringify({names,time:Date.now()}));}catch{}
+}
+function restoreProfiles(){
+  try{
+    const data=JSON.parse(localStorage.getItem(profileKey));
+    if(data&&Date.now()-data.time<86400000&&validProfileList(data.names))identityExtraProfiles=data.names;
+  }catch{}
+}
 function setIdentityProfileStatus(message){const status=$('expenseProfileStatus');status.textContent=message;status.hidden=!message;}
 function renderIdentityProfiles(){
   const grid=$('shoppingIdentify').querySelector('.member-grid'),selected=grid.querySelector('input[name="shoppingPerson"]:checked')?.value||member;
@@ -904,24 +941,36 @@ function renderIdentityProfiles(){
   }
 }
 async function refreshIdentityProfiles(){
-  if(!configured||busy)return;
-  busy=true;passiveRefresh=true;$('shoppingEnter').disabled=true;setIdentityProfileStatus('Consultando membros…');updateControls();
-  try{
-    await ensureReadBridge(6000);const response=await rpc('expenseProfiles',{},15000);
-    if(!Array.isArray(response.profiles)||response.profiles.length>64||response.profiles.some(n=>!validFinanceName(n)||people.some(x=>financeNameKey(x)===financeNameKey(n)))||new Set(response.profiles.map(financeNameKey)).size!==response.profiles.length)throw Error('Lista de perfis inválida.');
-    identityExtraProfiles=[...response.profiles];renderIdentityProfiles();setIdentityProfileStatus('');
-  }catch(err){setIdentityProfileStatus(/código do grupo incorreto/i.test(String(err.message||err))?'Atualize a implantação do Apps Script para acessar sem código.':'Não foi possível consultar os perfis adicionais. Você pode selecionar um dos membros originais.');}
-  finally{busy=false;passiveRefresh=false;$('shoppingEnter').disabled=false;updateControls();}
+  if(!configured||busy||profileRequest||pending)return;
+  const revision=profileRevision;
+  setIdentityProfileStatus(identityExtraProfiles.length?'':'Consultando outros membros…');
+  profileRequest=(async()=>{
+    try{
+      await ensureReadBridge(8000);
+      if(!dialog.open||busy||pending)return;
+      const response=await rpc('expenseProfiles',{},15000);
+      if(!validProfileList(response.profiles))throw Error('Lista inválida.');
+      if(revision!==profileRevision)return;
+      rememberProfiles(response.profiles);
+      if(dialog.open){renderIdentityProfiles();setIdentityProfileStatus('');}
+    }catch{
+      if(dialog.open){
+        setIdentityProfileStatus('Atualizando membros adicionais…');
+        setTimeout(()=>{if(dialog.open)void refreshIdentityProfiles();},8000);
+      }
+    }
+  })();
+  try{await profileRequest;}finally{profileRequest=null;}
 }
 function identify(){
   if(busy)return;
   if((Object.keys(draft).length||Object.keys(bringDraft).length||$('suggestName').value.trim()||$('bringExtraName').value.trim())&&!window.confirm('Descartar alterações ainda não enviadas e trocar de pessoa?'))return;
-  if(financePeople.length>people.length)identityExtraProfiles=financePeople.filter(n=>!people.includes(n));
+  restoreProfiles();
   renderIdentityProfiles();document.querySelectorAll('input[name="shoppingPerson"]').forEach(input=>{input.checked=input.value===member;});
   setIdentityProfileStatus('');$('shoppingCancel').hidden=!member;openIdentityDialog();void refreshIdentityProfiles();
 }
 $('shoppingCancel').onclick=()=>{if(member)dialog.close();};dialog.addEventListener('cancel',e=>{if(!member)e.preventDefault();});$('shoppingChange').onclick=identify;
-$('shoppingIdentify').addEventListener('submit',e=>{e.preventDefault();const next=document.querySelector('input[name="shoppingPerson"]:checked')?.value||'';if(busy)return;if(!people.includes(next)&&!identityExtraProfiles.includes(next)){setIdentityProfileStatus('Selecione seu nome.');return;}member=next;resetExpenseAccount();document.body.classList.toggle('guest-mode',!canWrite());$('goalRoute').querySelector('.goal-label').textContent=!canWrite()?'Ver sugestões':'Sugerir roteiro';$('goalReview').querySelector('.goal-label').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';$('reviewTitle').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';extraReady=false;extras=[game];routeSuggested=false;routeGoalReady=false;routeSearchReady=false;mapReviewReady=false;mapSuggestions=[];lastMapSync=null;mapSyncError='';syncAuthFailed=false;reviewNotice='';rankingRows=[];rankingLastSync=null;rankingIssue='';outboxRows=[];outboxError='';window.ELSuggestions.set([]);mapPoint=null;nameInput.value=addressInput.value='';selectedPlace=null;placeResults=[];placeAttempt='';placeInput.value='';renderPlaces();addAttempt=null;$('suggestName').value='';$('bringExtraName').value='';draft={};bringDraft={};saveId='';bringSaveId='';confirmed=false;votes=empty();order=[...purchaseItems];alert.hidden=true;banner.hidden=true;launch.classList.remove('needs-vote');$('shoppingIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;$('bringIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;dialog.close();render();renderBring();resetModuleCache();if(configured){void restoreModule('core',member);void restoreModule('map',member);void load(false);}if(openAfterIdentity){openAfterIdentity=false;openShopping();}if(expensesAfterIdentity){expensesAfterIdentity=false;openExpenses();}if(bringAfterIdentity){bringAfterIdentity=false;openBring();}if(routeAfterIdentity){routeAfterIdentity=false;openRouteGoal();}if(reviewAfterIdentity){reviewAfterIdentity=false;openReview(false);}if(rankingAfterIdentity){rankingAfterIdentity=false;openRanking(false);}if(!configured){say(isGuest()?'Prévia somente leitura: integração não implantada.':'Prévia: integração não implantada. As escolhas não serão enviadas.');}});
+$('shoppingIdentify').addEventListener('submit',e=>{e.preventDefault();const next=document.querySelector('input[name="shoppingPerson"]:checked')?.value||'';if(busy)return;if(!people.includes(next)&&!identityExtraProfiles.includes(next)){setIdentityProfileStatus('Selecione seu nome.');return;}member=next;resetModuleCache();resetExpenseAccount();document.body.classList.toggle('guest-mode',!canWrite());$('goalRoute').querySelector('.goal-label').textContent=!canWrite()?'Ver sugestões':'Sugerir roteiro';$('goalReview').querySelector('.goal-label').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';$('reviewTitle').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';extraReady=false;extras=[game];routeSuggested=false;routeGoalReady=false;routeSearchReady=false;mapReviewReady=false;mapSuggestions=[];lastMapSync=null;mapSyncError='';syncAuthFailed=false;reviewNotice='';rankingRows=[];rankingLastSync=null;rankingIssue='';outboxRows=[];outboxError='';window.ELSuggestions.set([]);mapPoint=null;nameInput.value=addressInput.value='';selectedPlace=null;placeResults=[];placeAttempt='';placeInput.value='';renderPlaces();addAttempt=null;$('suggestName').value='';$('bringExtraName').value='';draft={};bringDraft={};saveId='';bringSaveId='';confirmed=false;votes=empty();order=[...purchaseItems];alert.hidden=true;banner.hidden=true;launch.classList.remove('needs-vote');$('shoppingIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;$('bringIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;dialog.close();render();renderBring();if(configured)void startMemberSync();if(openAfterIdentity){openAfterIdentity=false;openShopping();}if(expensesAfterIdentity){expensesAfterIdentity=false;openExpenses();}if(bringAfterIdentity){bringAfterIdentity=false;openBring();}if(routeAfterIdentity){routeAfterIdentity=false;openRouteGoal();}if(reviewAfterIdentity){reviewAfterIdentity=false;openReview(false);}if(rankingAfterIdentity){rankingAfterIdentity=false;openRanking(false);}if(!configured){say(isGuest()?'Prévia somente leitura: integração não implantada.':'Prévia: integração não implantada. As escolhas não serão enviadas.');}});
 submit.onclick=save;retry.onclick=()=>{if(busy)return;if(ready&&confirmed&&Object.keys(draft).length){save();return;}if(ready){load();return;}say('Reconectando…');connect();};
 votes=empty();order=[...purchaseItems];render();renderBring();identify();
 })();
