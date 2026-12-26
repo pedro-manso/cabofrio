@@ -259,7 +259,16 @@ function renderExpenseRecords(){
     details.append(summary,body);list.append(details);
   }
 }
-function setExpenseView(view,focus=false){expenseView=view;const debtsView=view==='debts';$('expensesSummary').hidden=!debtsView;$('expenseDebtsView').hidden=!debtsView;$('expenseListView').hidden=debtsView;for(const [id,selected] of [['expenseDebtsTab',debtsView],['expenseListTab',!debtsView]]){const tab=$(id);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;if(selected&&focus)tab.focus();}expensesPanel.querySelector('.shopping-body').scrollTop=0;}
+function setExpenseView(view,focus=false){
+  if(!['debts','list','editor'].includes(view))return;
+  expenseView=view;const debtsView=view==='debts',listView=view==='list',editingView=view==='editor';
+  $('expensesSummary').hidden=!debtsView;$('expenseDebtsView').hidden=!debtsView;$('expenseListView').hidden=!listView;expenseForm.hidden=!editingView;
+  $('expenseNew').setAttribute('aria-expanded',String(editingView));
+  for(const [id,selected] of [['expenseDebtsTab',debtsView],['expenseListTab',listView]]){
+    const tab=$(id);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected||editingView&&id==='expenseListTab'?0:-1;if(selected&&focus)tab.focus();
+  }
+  expensesPanel.querySelector('.shopping-body').scrollTop=0;
+}
 function expenseParticipantInputs(){return Array.from($('expenseParticipants').querySelectorAll('input[type=checkbox]'));}
 function expenseSelected(){return expenseParticipantInputs().filter(x=>x.checked).map(x=>x.value);}
 function allocationInput(name){return Array.from($('expenseParticipants').querySelectorAll('input[data-allocation]')).find(x=>x.dataset.allocation===name);}
@@ -345,8 +354,8 @@ $('expenseMemberForm').addEventListener('submit',async e=>{
   }catch(err){status.textContent=String(err.message||err)+' Você pode tentar novamente sem duplicar o cadastro.';}
   finally{busy=false;passiveRefresh=false;for(const el of $('expenseMemberForm').querySelectorAll('input,button'))el.disabled=false;updateControls();}
 });
-function setExpenseForm(open,reset=false){if(reset)resetExpenseEditor();expenseForm.hidden=!open;$('expenseNew').setAttribute('aria-expanded',String(open));if(open){$('expensePayer').textContent='Pago por '+expenseFirstName(member);$('expenseName').focus();}}
-function editExpense(e){if(!expenseAdvanced||e.payer!==member||busy)return;resetExpenseEditor();expenseEditing={id:e.id,revision:e.revision};$('expenseEditorTitle').textContent='Editar despesa';$('expenseSubmit').textContent='Salvar alteração';$('expenseName').value=e.name;$('expenseValue').value=expenseDecimal(e.cents);for(const x of expenseParticipantInputs())x.checked=e.members.includes(x.value);expenseMode=e.mode;if(e.mode!=='equal')e.members.forEach((n,i)=>allocationInput(n).value=expenseDecimal(e.amounts[i]));syncExpenseParticipants();setExpenseTool(e.mode,true);setExpenseView('list');setExpenseForm(true);}
+function setExpenseForm(open,reset=false){if(reset)resetExpenseEditor();setExpenseView(open?'editor':'list');if(open){$('expensePayer').textContent='Pago por '+expenseFirstName(member);$('expenseName').focus();}}
+function editExpense(e){if(!expenseAdvanced||e.payer!==member||busy)return;resetExpenseEditor();expenseEditing={id:e.id,revision:e.revision};$('expenseEditorTitle').textContent='Editar despesa';$('expenseSubmit').textContent='Salvar alteração';$('expenseName').value=e.name;$('expenseValue').value=expenseDecimal(e.cents);for(const x of expenseParticipantInputs())x.checked=e.members.includes(x.value);expenseMode=e.mode;if(e.mode!=='equal')e.members.forEach((n,i)=>allocationInput(n).value=expenseDecimal(e.amounts[i]));syncExpenseParticipants();setExpenseTool(e.mode,true);setExpenseForm(true);}
 function expenseSettlementPair(){const other=$('expenseSettleMember').value;return $('expenseSettleDirection').value==='sent'?{from:member,to:other}:{from:other,to:member};}
 function expenseLimit(){const {from,to}=expenseSettlementPair();return expenseReady&&financePeople.includes(from)&&financePeople.includes(to)&&from!==to?financePaymentLimit(expenseAllDebts(),financePeople,from,to):0;}
 function fillExpenseMemberSelects(){
@@ -425,8 +434,8 @@ async function submitExpenseSettlement(){
   finally{busy=false;renderExpenseSettle();updateControls();}
 }
 $('expenseDebtsTab').onclick=()=>setExpenseView('debts');$('expenseListTab').onclick=()=>setExpenseView('list');
-for(const id of ['expenseDebtsTab','expenseListTab'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setExpenseView(e.key==='Home'?'debts':e.key==='End'?'list':expenseView==='debts'?'list':'debts',true);}});
-$('expenseNew').onclick=()=>{if(!canFinance()||busy)return;if(expenseEditing)resetExpenseEditor();setExpenseTool(expenseMode,true);setExpenseView('list');setExpenseForm(true);};
+for(const id of ['expenseDebtsTab','expenseListTab'])$(id).addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();setExpenseView(e.key==='Home'?'debts':e.key==='End'?'list':id==='expenseDebtsTab'?'list':'debts',true);}});
+$('expenseNew').onclick=()=>{if(!canFinance()||busy)return;if(expenseEditing)resetExpenseEditor();setExpenseTool(expenseMode,true);setExpenseForm(true);};
 $('expenseCancel').onclick=()=>setExpenseForm(false,true);
 $('expenseSelectAll').addEventListener('change',e=>{for(const input of expenseParticipantInputs())input.checked=e.target.checked;syncExpenseParticipants();});
 $('expenseValue').addEventListener('input',updateAllocationPreview);
@@ -441,7 +450,7 @@ $('expenseCopy').onclick=async()=>{const value=$('expenseExportText').value;if(!
 $('expenseWhatsApp').onclick=()=>{const value=$('expenseExportText').value;if(!value)return;const encoded=encodeURIComponent(value);if(encoded.length>10000){$('expenseExportStatus').textContent='Resumo longo: copie o texto e cole no WhatsApp após escolher o contato.';window.open('https://wa.me/','_blank','noopener,noreferrer');}else window.open('https://wa.me/?text='+encoded,'_blank','noopener,noreferrer');};
 expenseForm.addEventListener('submit',submitExpense);buildExpenseParticipants();fillExpenseMemberSelects();setExpenseTool('equal',true);
 function openExpenses(){if(!member){expensesAfterIdentity=true;if(!dialog.open)identify();return;}renderExpenses();if(!expensesPanel.open){openContentModal(expensesPanel);expensesLaunch.setAttribute('aria-expanded','true');}if(configured&&!isGuest()&&!busy&&!pending)void load(false);}
-expensesLaunch.onclick=openExpenses;$('expensesClose').onclick=()=>expensesPanel.close();expensesPanel.addEventListener('close',()=>expensesLaunch.setAttribute('aria-expanded','false'));
+expensesLaunch.onclick=openExpenses;$('expensesClose').onclick=()=>expensesPanel.close();expensesPanel.addEventListener('close',()=>{expensesLaunch.setAttribute('aria-expanded','false');if(expenseView==='editor')setExpenseView('list');});
 
 function openShopping(){if(!member){openAfterIdentity=true;identify();return;}if(!panel.open){openContentModal(panel);launch.setAttribute('aria-expanded','true');}}
 launch.onclick=openShopping;$('shoppingClose').onclick=()=>panel.close();panel.addEventListener('close',()=>launch.setAttribute('aria-expanded','false'));
