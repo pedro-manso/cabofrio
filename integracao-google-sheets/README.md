@@ -1,5 +1,8 @@
 # Entre Lagos V1.30 — Lista de compras
 
+## V1.68 — Pagamentos acima do saldo
+O registro de pagamentos totais, parciais e excedentes aceita qualquer valor positivo válido entre dois perfis distintos. O excedente ao saldo direto gera crédito em favor do pagador; a aplicação conserva o valor real, a data e o histórico. O cálculo é feito em centavos, preservando as diferenças de arredondamento. A nova interface confirma o suporte a excedentes do Apps Script antes de habilitar pagamentos acima do limite antigo. Para aplicar, substitua `Code.gs` e publique uma nova versão da implantação existente, mantendo a URL `/exec` e as propriedades.
+
 ## V1.66 — Acesso por seleção de perfil (sem código)
 A página pública permite selecionar um membro original ou um perfil de despesas cadastrado, sem autenticação. A opção Convidade e o cartão genérico Outros membros foram removidos; perfis extras são exibidos individualmente. **Quem tiver o endereço pode consultar os dados e atuar em nome de qualquer membro cadastrado.** A planilha permanece privada; o aplicativo web disponibiliza dados e operações. O acesso foi simplificado por decisão do organizador. Para aplicar, substitua `Code.gs`, salve e edite a implantação existente criando uma nova versão, sem alterar a URL `/exec`, o `SPREADSHEET_ID` ou as demais propriedades. `GROUP_CODE` não é mais validado como senha, mas pode ser preservado como parte da assinatura interna de tickets de pesquisa. As instruções abaixo sobre código de acesso descrevem versões anteriores.
 
