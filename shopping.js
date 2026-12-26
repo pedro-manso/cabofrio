@@ -55,7 +55,23 @@ async function snapshotAccess(scope,who,data){
     tx.oncomplete=()=>resolve(req.result);tx.onabort=()=>reject(tx.error);
   });
 }
+const GROUP_FINANCE_CACHE='@group:finance:v183';
+function canonicalFinance(data,who){
+  const result={ok:true,financeMember:who};
+  for(const [key,value] of Object.entries(data))if(/^(expense|settlement)/.test(key))result[key]=value;
+  normalizeExpensePayload(result);
+  if(!result.expenseMembers?.includes(who))throw Error('Perfil financeiro indisponível.');
+  return result;
+}
 function rememberModule(scope,data){
+  if(scope==='finance'){
+    try{
+      data=canonicalFinance(data,member);
+      // Dados financeiros do mesmo grupo não dependem do perfil selecionado.
+      // Somente respostas válidas do servidor chegam aqui.
+      void snapshotAccess(scope,GROUP_FINANCE_CACHE,data).catch(()=>{});
+    }catch{return;}
+  }
   syncSnapshots.set(scope,data);syncTimes.set(scope,Date.now());
   void snapshotAccess(scope,member,data).catch(()=>{});
 }
@@ -121,10 +137,12 @@ async function startMemberSync(){
   const generation=loginGeneration,who=member;
   void restoreModule('core',who);void restoreModule('map',who);
   void restoreModule('finance',who);
+  // Begin cache restoration and the network handshake together; objectives remain secondary.
   if(profileRequest)await profileRequest;
   if(generation!==loginGeneration||member!==who)return;
+  queueGoals(generation,600);
   if(!financeVerified&&!busy&&!pending&&!document.hidden)await refreshModule('finance',true);
-  queueGoals(generation);
+  queueGoals(generation,100);
 }
 function showCachedCore(r){
   if(!validateState(r)||!validExtras(r))return;
@@ -133,12 +151,19 @@ function showCachedCore(r){
 }
 async function restoreModule(scope,who){
   try{
-    const saved=await snapshotAccess(scope,who);
+    let saved;
+    if(scope==='finance'){
+      const candidates=await Promise.all([snapshotAccess(scope,who),snapshotAccess(scope,GROUP_FINANCE_CACHE)]);
+      saved=candidates.filter(x=>x&&Date.now()-x.time<86400000).sort((a,b)=>b.time-a.time).find(x=>{
+        try{canonicalFinance(x.data,who);return true;}catch{return false;}
+      });
+      if(saved)saved={time:saved.time,data:canonicalFinance(saved.data,who)};
+    }else saved=await snapshotAccess(scope,who);
     if(!saved||member!==who||syncSnapshots.has(scope)||Date.now()-saved.time>86400000)return;
     if(scope==='core'&&!confirmed){showCachedCore(saved.data);
       if(!mapReviewReady&&saved.data.mapReviewReady===true&&applyMapState(saved.data)){lastMapSync=new Date(saved.time);}
     }
-    if(scope==='map'&&!confirmed&&(!lastMapSync||lastMapSync.getTime()<saved.time)){
+    if(scope==='map'&&(!lastMapSync||lastMapSync.getTime()<saved.time)){
       applyMapState(saved.data);lastMapSync=new Date(saved.time);
     }
     if(scope==='finance'&&!financeVerified&&saved.data.financeMember===who){
@@ -1063,7 +1088,7 @@ function updateExpenseControls(){
   const memberBlock=expenseMemberBlockReason(),memberAvailability=$('expenseMemberAvailability');
   memberAvailability.textContent=memberBlock;memberAvailability.hidden=!memberBlock;
   $('expenseMemberSubmit').disabled=!!memberBlock||!writable;$('expenseMemberCancel').disabled=busy;
-  $('expenseNew').hidden=!allowed;$('expenseNew').disabled=busy;$('expenseNew').parentElement.classList.toggle('has-expense-add',allowed);$('expenseAddExpense').disabled=!allowed||busy;$('expenseAddPayment').disabled=!writable;if(!allowed||busy)closeExpenseAddMenu();
+  $('expenseNew').hidden=!allowed;$('expenseNew').disabled=busy&&!readSyncActive;$('expenseNew').parentElement.classList.toggle('has-expense-add',allowed);$('expenseAddExpense').disabled=!allowed||busy&&!readSyncActive;$('expenseAddPayment').disabled=!writable;if(!allowed||busy&&!readSyncActive)closeExpenseAddMenu();
   for(const remove of $('expenseRecords').querySelectorAll('[data-expense-delete]'))remove.disabled=!writable||expenseDeletePending(remove.dataset.expenseDelete);
   $('expenseSubmit').disabled=!writable;
   $('expenseDate').readOnly=!expenseDatesReady;$('expenseDateHint').hidden=expenseDatesReady||!expenseReady;
@@ -1178,20 +1203,20 @@ window.addEventListener('resize',()=>{if(dialog.open)syncIdentityViewport();});
 window.visualViewport?.addEventListener('resize',()=>{if(dialog.open)syncIdentityViewport();});
 window.visualViewport?.addEventListener('scroll',()=>{if(dialog.open)syncIdentityViewport();});
 identityMobile.addEventListener('change',()=>{if(dialog.open)syncIdentityViewport();});
-let identityExtraProfiles=[],profileRequest=null,profileRevision=0;
+let identityExtraProfiles=[],profileRequest=null,profileRevision=0,profileFreshAt=0;
 const profileKey='entre-lagos:profiles:v1:'+endpoint;
 function validProfileList(names){
   return Array.isArray(names)&&names.length<=64&&names.every(n=>validFinanceName(n)&&!people.some(p=>financeNameKey(p)===financeNameKey(n)))&&new Set(names.map(financeNameKey)).size===names.length;
 }
 function rememberProfiles(names){
   if(!validProfileList(names))return;
-  profileRevision++;identityExtraProfiles=[...names];
+  profileRevision++;profileFreshAt=Date.now();identityExtraProfiles=[...names];
   try{localStorage.setItem(profileKey,JSON.stringify({names,time:Date.now()}));}catch{}
 }
 function restoreProfiles(){
   try{
     const data=JSON.parse(localStorage.getItem(profileKey));
-    if(data&&Date.now()-data.time<86400000&&validProfileList(data.names))identityExtraProfiles=data.names;
+    if(data&&Date.now()-data.time<86400000&&validProfileList(data.names)){identityExtraProfiles=data.names;profileFreshAt=data.time;}
   }catch{}
 }
 function setIdentityProfileStatus(message){const status=$('expenseProfileStatus');status.textContent=message;status.hidden=!message;}
@@ -1204,7 +1229,7 @@ function renderIdentityProfiles(){
   }
 }
 async function refreshIdentityProfiles(){
-  if(!configured||busy||profileRequest||pending)return;
+  if(!configured||busy||profileRequest||pending||Date.now()-profileFreshAt<30000)return;
   const revision=profileRevision;
   setIdentityProfileStatus(identityExtraProfiles.length?'':'Consultando outros membros…');
   profileRequest=(async()=>{
