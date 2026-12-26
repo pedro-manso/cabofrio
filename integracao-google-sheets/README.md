@@ -1,5 +1,9 @@
 # Entre Lagos V1.30 — Lista de compras
 
+## V1.66 — Acesso por seleção de perfil (sem código)
+A página pública permite selecionar um membro original ou um perfil de despesas cadastrado, sem autenticação. A opção Convidade e o cartão genérico Outros membros foram removidos; perfis extras são exibidos individualmente. **Quem tiver o endereço pode consultar os dados e atuar em nome de qualquer membro cadastrado.** A planilha permanece privada; o aplicativo web disponibiliza dados e operações. O acesso foi simplificado por decisão do organizador. Para aplicar, substitua `Code.gs`, salve e edite a implantação existente criando uma nova versão, sem alterar a URL `/exec`, o `SPREADSHEET_ID` ou as demais propriedades. `GROUP_CODE` não é mais validado como senha, mas pode ser preservado como parte da assinatura interna de tickets de pesquisa. As instruções abaixo sobre código de acesso descrevem versões anteriores.
+
+
 Planilha privada existente: Compras (106 itens e 8 colunas de booleanos) e Envios compras (auditoria). Preserve as abas Respostas e Resultados do checklist anterior. A planilha permanece privada.
 
 1. Abra a planilha Google Sheets e entre em Extensões > Apps Script. Substitua o conteúdo de Code.gs pelo arquivo deste diretório.
