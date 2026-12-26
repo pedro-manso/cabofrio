@@ -90,7 +90,7 @@ function queueGoals(generation,wait=250){
   clearTimeout(goalTimer);
   goalTimer=setTimeout(async()=>{
     if(generation!==loginGeneration||!member||syncAuthFailed||confirmed)return;
-    if(busy||pending||document.hidden){queueGoals(generation,1000);return;}
+    if(busy||pending||document.hidden||reviewPanel.open&&!reviewVerified){queueGoals(generation,1000);return;}
     await load(false);
     if(!confirmed&&!syncAuthFailed)queueGoals(generation,8000);
   },wait);
@@ -170,13 +170,53 @@ function requestFinance(){
   flushFinanceRequest();
 }
 function resetModuleCache(){
-  loginGeneration++;clearTimeout(goalTimer);cachedGoals=false;
+  loginGeneration++;clearTimeout(goalTimer);cachedGoals=false;stopReviewRefresh();reviewVerified=false;
   cancelFinanceRetry();
   syncSnapshots.clear();syncTimes.clear();financeRequested=false;financeVerified=false;
+}
+let reviewTimer=0,reviewFailures=0,reviewVerified=false,reviewReading=false;
+function stopReviewRefresh(){
+  clearTimeout(reviewTimer);reviewTimer=0;reviewFailures=0;
+}
+function scheduleReviewRefresh(wait=0){
+  clearTimeout(reviewTimer);
+  if(!reviewPanel.open||!member||!configured||syncAuthFailed)return;
+  reviewTimer=setTimeout(readReviewSuggestions,wait);
+}
+async function readReviewSuggestions(){
+  reviewTimer=0;
+  if(!reviewPanel.open||!member||!configured||syncAuthFailed||document.hidden)return;
+  if(busy||pending||profileRequest||financeRequested&&expensesPanel.open){scheduleReviewRefresh(600);return;}
+  const who=member,generation=loginGeneration;
+  busy=true;passiveRefresh=true;readSyncActive=true;reviewReading=true;
+  let wait=30000;
+  try{
+    mapSyncError='';updateControls();renderReview();
+    await ensureReadBridge(12000);
+    const response=await rpc('mapRefresh',{},25000);
+    if(who!==member||generation!==loginGeneration)return;
+    const data=normalizeMapResponse(response);
+    applyMapState(data);reviewVerified=true;reviewFailures=0;
+    rememberModule('map',data);
+  }catch(error){
+    if(who!==member||generation!==loginGeneration)return;
+    const kind=syncErrorKind(error);
+    if(kind==='auth'||kind==='config'){setSyncError(error);wait=0;}
+    else{
+      wait=Math.min(60000,3000*2**Math.min(5,reviewFailures++));
+      mapSyncError=(lastMapSync?'Exibindo a última lista salva. ':'')+'Nova tentativa automática em '+wait/1000+' s.';
+      if(/sem confirmação|tempo limite/i.test(String(error.message))&&!pending){ready=false;peer=null;}
+    }
+  }finally{
+    busy=false;readSyncActive=false;passiveRefresh=false;reviewReading=false;
+    updateControls();if(reviewPanel.open){renderReview();if(wait)scheduleReviewRefresh(wait);}
+    flushFinanceRequest();
+  }
 }
 function refreshVisible(){
   if(!member||!configured||busy||pending||document.hidden||syncAuthFailed)return;
   if(outboxRows.some(x=>!x.blocked)&&confirmed){void drainOutbox(false);return;}
+  if(reviewPanel.open){if(!reviewTimer&&!reviewReading)scheduleReviewRefresh();return;}
   if(expensesPanel.open&&financeRetryTimer)return;
   if(expensesPanel.open)return refreshModule('finance',!financeVerified);
   if(!confirmed||panel.open||bringPanel.open||Date.now()-(syncTimes.get('core')||0)>90000)return load(false);
@@ -209,7 +249,7 @@ function endConnectionWait(){clearTimeout(connectionTimer);connectionTimer=0;con
 function syncErrorKind(error){const msg=String(error?.message||error||'');if(/código do grupo incorreto/i.test(msg))return 'config';if(/participante inválido|não autorizad|sem autorização|permissão|permission|access denied|unauthori[sz]ed|forbidden|HTTP (401|403)/i.test(msg))return 'auth';if(/integração ainda não configurada|estrutura da (aba|planilha)|dados da (aba|planilha)|atualize o Apps Script|Backend não confirmou/i.test(msg))return 'config';if(/Sugestão \d+ com|Sugestão \d+ sem|Resposta de sugestões incompleta/i.test(msg))return 'data';return 'network';}
 function syncErrorMessage(error){const kind=syncErrorKind(error);if(/código do grupo incorreto/i.test(String(error?.message||error)))return 'Atualize a implantação do Apps Script para habilitar o acesso sem código e recarregue o site.';return kind==='auth'?'Perfil indisponível. Confira o participante ou fale com o organizador.':kind==='config'?'Integração indisponível: '+String(error.message||error):kind==='data'?'Não foi possível atualizar todas as sugestões: '+String(error.message||error):'Não foi possível sincronizar as sugestões. Verifique a conexão e tente novamente.';}
 function setSyncError(error){mapSyncError=syncErrorMessage(error);syncAuthFailed=syncErrorKind(error)==='auth';if(!routeGoalReady)routeGoalStatus.textContent=mapSyncError;if(reviewPanel.open)renderReview();}
-function syncReviewMeta(){const el=$('reviewLastSync');el.textContent='Última sincronização: '+(lastMapSync?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium'}).format(lastMapSync):'—');$('reviewRetry').hidden=!mapSyncError;$('reviewRetry').disabled=busy;reviewStatus.classList.toggle('sync-error',!!mapSyncError&&!reviewNotice);}
+function syncReviewMeta(){const el=$('reviewLastSync');el.textContent='Última sincronização: '+(lastMapSync?new Intl.DateTimeFormat('pt-BR',{dateStyle:'short',timeStyle:'medium'}).format(lastMapSync):'—');reviewStatus.classList.toggle('sync-error',!!mapSyncError&&!reviewNotice);}
 function normalizeMapResponse(r){if(!r||r.mapReviewReady!==true)throw Error('Backend não confirmou a disponibilidade das sugestões. Confira a versão implantada do Apps Script.');if(!Array.isArray(r.mapSuggestions))throw Error('Resposta de sugestões incompleta: lista ausente.');const seen=new Set(),rows=[];for(const [i,s] of r.mapSuggestions.entries()){const n=i+1;if(!s||typeof s!=='object'||Array.isArray(s))throw Error('Sugestão '+n+' com formato inválido.');const id=typeof s.id==='string'?s.id.trim():'',author=typeof s.author==='string'?s.author.trim():'',name=typeof s.name==='string'?s.name.trim():'';if(!id||seen.has(id))throw Error('Sugestão '+n+' com identificador ausente ou duplicado.');if(!people.includes(author))throw Error('Sugestão '+n+' com participante não reconhecido.');if(!name)throw Error('Sugestão '+n+' sem nome do local.');const number=v=>typeof v==='number'?v:typeof v==='string'&&v.trim()!==''?Number(v):NaN;const lat=number(s.lat),lon=number(s.lon);if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>90||Math.abs(lon)>180)throw Error('Sugestão '+n+' com coordenadas inválidas.');const own=s.own==null||s.own===''?null:s.own;if(own!==null&&typeof own!=='boolean')throw Error('Sugestão '+n+' com avaliação inválida.');seen.add(id);rows.push({...s,id,author,name,lat,lon,own,address:typeof s.address==='string'?s.address:'',icon:typeof s.icon==='string'&&s.icon?s.icon:'mirante'});}return {...r,mapSuggestions:rows};}
 function mapSyncResponseValid(r){try{normalizeMapResponse(r);return true;}catch{return false;}}
 function requireMapSyncResponse(r){return normalizeMapResponse(r);}
@@ -279,7 +319,7 @@ function iconImage(key){const im=node('img');im.src=window.ELSuggestions.icon(ke
 function applyMapState(r){applyRankingState(r);try{r=normalizeMapResponse(r);}catch(e){setSyncError(e);return false;}mapReviewReady=true;routeGoalReady=true;routeSearchReady=r.routeSearchReady===true;routeSuggested=r.routeSuggested===true;mapSuggestions=r.mapSuggestions;lastMapSync=new Date();mapSyncError='';syncAuthFailed=false;window.ELSuggestions.set(mapSuggestions);syncReviewMeta();if(reviewPanel.open)renderReview();return true;}
 function validSuggestionPoint(p){return !!p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180;}
 function syncSuggestionLocation(){const located=validSuggestionPoint(mapPoint),automatic=located&&mapPoint.source==='Geoapify';$('suggestLocationState').classList.toggle('is-located',located);coordsLabel.textContent=automatic?'✓ Localização identificada automaticamente':located?'✓ Localização marcada no mapa':'Nenhum ponto selecionado.';$('suggestLocationHint').textContent=located?mapPoint.lat.toFixed(6)+', '+mapPoint.lon.toFixed(6)+(automatic?' · Não é necessário tocar no mapa.':''):'Selecione um resultado da pesquisa ou marque um ponto no mapa.';pickBtn.hidden=located;$('adjustSuggestionPoint').hidden=!located;return located;}
-function updatePlaceControls(){const allowed=canWrite()&&configured&&confirmed&&routeGoalReady&&!busy;placeSearchBtn.disabled=!allowed||!routeSearchReady;placeInput.disabled=!allowed;pickBtn.disabled=$('adjustSuggestionPoint').disabled=!allowed;nameInput.disabled=addressInput.disabled=typeInput.disabled=!allowed;const located=syncSuggestionLocation();routeGoalConfirm.disabled=!allowed||!located||nameInput.value.trim().length<2;placeList.querySelectorAll('button').forEach(b=>b.disabled=!allowed);reviewList.querySelectorAll('button').forEach(b=>b.disabled=!allowed);}
+function updatePlaceControls(){const allowed=canWrite()&&configured&&confirmed&&routeGoalReady&&!busy;placeSearchBtn.disabled=!allowed||!routeSearchReady;placeInput.disabled=!allowed;pickBtn.disabled=$('adjustSuggestionPoint').disabled=!allowed;nameInput.disabled=addressInput.disabled=typeInput.disabled=!allowed;const located=syncSuggestionLocation();routeGoalConfirm.disabled=!allowed||!located||nameInput.value.trim().length<2;placeList.querySelectorAll('button').forEach(b=>b.disabled=!allowed);reviewList.querySelectorAll('button').forEach(b=>b.disabled=!(canWrite()&&configured&&(confirmed||reviewVerified)&&mapReviewReady&&!busy));}
 function routeHint(){return !confirmed?(mapSyncError||'Aguardando confirmação da planilha.'):!routeGoalReady?(mapSyncError||'Aguardando sincronização das sugestões.'):!routeSearchReady?'Pesquise após configurar GEOAPIFY_API_KEY ou marque o local diretamente no mapa.':validSuggestionPoint(mapPoint)?'Localização definida. Confira os dados e envie sua sugestão.':'Pesquise um local ou marque um ponto no mapa.';}
 function updatePoint(){updatePlaceControls();}
 function renderPlaces(){placeList.replaceChildren();for(const p of placeResults){if(!validSuggestionPoint(p))continue;const btn=node('button',undefined,'place-result');btn.type='button';btn.setAttribute('aria-pressed',String(selectedPlace?.id===p.id));const info=node('div');info.append(node('div',p.name,'place-title'),node('div',p.address,'place-address'));btn.append(iconImage(iconFor(p)),info);btn.onclick=()=>{selectedPlace=p;mapPoint={lat:p.lat,lon:p.lon,source:'Geoapify'};nameInput.value=p.name;addressInput.value=p.address;typeInput.value=iconFor(p);placeAttempt='';renderPlaces();updatePoint();routeGoalStatus.textContent='Local identificado! Confira os dados e envie sua sugestão.';};placeList.append(btn);}updatePlaceControls();}
@@ -288,13 +328,13 @@ function pickSuggestionLocation(){if(!canWrite()||!confirmed||busy)return;if(!wi
 pickBtn.onclick=$('adjustSuggestionPoint').onclick=pickSuggestionLocation;
 for(const input of [nameInput,addressInput,typeInput])input.addEventListener('input',()=>{placeAttempt='';updatePlaceControls();});
 routeGoalConfirm.onclick=async()=>{if(!canWrite()||!configured||!confirmed||!routeGoalReady||busy||!validSuggestionPoint(mapPoint)||nameInput.value.trim().length<2)return;busy=true;updateControls();routeGoalStatus.textContent='Registrando sugestão…';placeAttempt=placeAttempt||crypto.randomUUID();try{const result=await durableWrite('mapSuggest',{submissionId:placeAttempt,place:{name:nameInput.value,address:addressInput.value,icon:typeInput.value,...mapPoint}});const synced=applyMapState(result);selectedPlace=null;placeResults=[];mapPoint=null;placeAttempt='';placeInput.value=nameInput.value=addressInput.value='';renderPlaces();updatePoint();routeGoalStatus.textContent=synced?'Sugestão registrada e exibida no mapa!':'Envio confirmado. '+mapSyncError;}catch(e){if(e.savedLocally){selectedPlace=null;placeResults=[];mapPoint=null;placeAttempt='';placeInput.value=nameInput.value=addressInput.value='';renderPlaces();updatePoint();}routeGoalStatus.textContent=e.message;}finally{busy=false;updateControls();}};
-function renderReview(){const p=reviewProgress(mapSuggestions,member);reviewList.replaceChildren();reviewStatus.textContent=reviewNotice||mapSyncError||(!canWrite()&&lastMapSync&&!readSyncActive?mapSuggestions.length+' sugestões · somente visualização':readSyncActive?'Sincronizando sugestões…':!lastMapSync?'Aguardando confirmação da planilha.':!p.total?'Ainda não há sugestões de outros participantes.':p.done+'/'+p.total+' sugestões avaliadas.');syncReviewMeta();for(const s of mapSuggestions.filter(x=>x.author!==member).sort((a,b)=>Number(a.own!==null)-Number(b.own!==null))){const row=node('div',undefined,'review-item'),info=node('div',undefined,'review-info');info.append(node('div',s.name,'place-title'),node('div',s.address||'','place-address'),node('div','Sugestão de '+s.author,'suggest-author-text'));const actions=node('div',undefined,'review-actions');for(const v of [true,false]){const btn=node('button',v?'👍':'👎');btn.type='button';btn.dataset.positive=String(v);btn.setAttribute('aria-label',v?'Gostei':'Não gostei');btn.setAttribute('aria-pressed',String(s.own===v));btn.onclick=async()=>{if(!canWrite()||!confirmed||!mapReviewReady||busy)return;busy=true;reviewNotice='Registrando avaliação…';updateControls();reviewStatus.textContent=reviewNotice;try{const r=await durableWrite('mapReview',{submissionId:crypto.randomUUID(),suggestionId:s.id,vote:v});reviewNotice='';applyMapState(r);renderReview();}catch(e){reviewNotice=e.message;reviewStatus.textContent=reviewNotice;}finally{busy=false;updateControls();}};actions.append(btn);}row.append(iconImage(s.icon),info,actions);reviewList.append(row);}updatePlaceControls();}
+function renderReview(){const p=reviewProgress(mapSuggestions,member);reviewList.replaceChildren();reviewStatus.textContent=reviewNotice||mapSyncError||(!canWrite()&&lastMapSync&&!readSyncActive?mapSuggestions.length+' sugestões · somente visualização':reviewReading?'Sincronizando sugestões…':!lastMapSync?'Aguardando confirmação da planilha.':!p.total?'Ainda não há sugestões de outros participantes.':p.done+'/'+p.total+' sugestões avaliadas.');syncReviewMeta();for(const s of mapSuggestions.filter(x=>x.author!==member).sort((a,b)=>Number(a.own!==null)-Number(b.own!==null))){const row=node('div',undefined,'review-item'),info=node('div',undefined,'review-info');info.append(node('div',s.name,'place-title'),node('div',s.address||'','place-address'),node('div','Sugestão de '+s.author,'suggest-author-text'));const actions=node('div',undefined,'review-actions');for(const v of [true,false]){const btn=node('button',v?'👍':'👎');btn.type='button';btn.dataset.positive=String(v);btn.setAttribute('aria-label',v?'Gostei':'Não gostei');btn.setAttribute('aria-pressed',String(s.own===v));btn.onclick=async()=>{if(!canWrite()||(!confirmed&&!reviewVerified)||!mapReviewReady||busy)return;busy=true;reviewNotice='Registrando avaliação…';updateControls();reviewStatus.textContent=reviewNotice;try{const r=await durableWrite('mapReview',{submissionId:crypto.randomUUID(),suggestionId:s.id,vote:v});reviewNotice='';applyMapState(r);rememberModule('map',r);renderReview();}catch(e){reviewNotice=e.message;reviewStatus.textContent=reviewNotice;}finally{busy=false;updateControls();}};actions.append(btn);}row.append(iconImage(s.icon),info,actions);reviewList.append(row);}updatePlaceControls();}
 async function refreshMapSuggestions(interactive=false){if(!configured||!member||document.hidden||syncAuthFailed&&!interactive||busy||pending)return;return confirmed?refreshModule('map',interactive):load(interactive);}
-function openReview(interactive=true){if(!member){reviewAfterIdentity=true;identify();return;}reviewNotice='';if(!reviewPanel.open)openContentModal(reviewPanel);renderReview();if(!syncAuthFailed)refreshMapSuggestions(interactive!==false);}
-$('reviewRetry').onclick=()=>{if(syncAuthFailed){identify();return;}refreshMapSuggestions(true);};$('goalReview').onclick=()=>openReview(true);$('reviewClose').onclick=()=>reviewPanel.close();
+function openReview(interactive=true){if(!member){reviewAfterIdentity=true;identify();return;}reviewNotice='';if(!reviewPanel.open)openContentModal(reviewPanel);renderReview();scheduleReviewRefresh();}
+reviewPanel.addEventListener('close',stopReviewRefresh);$('goalReview').onclick=()=>openReview(true);$('reviewClose').onclick=()=>reviewPanel.close();
 setInterval(refreshVisible,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisible();});
-window.addEventListener('online',()=>{cancelFinanceRetry();refreshVisible();});
+window.addEventListener('online',()=>{cancelFinanceRetry();if(reviewPanel.open)scheduleReviewRefresh();else refreshVisible();});
 setInterval(()=>{if(financeRequested&&!document.hidden)flushFinanceRequest();},1000);
 function bringCurrent(id){return Object.hasOwn(bringDraft,id)?bringDraft[id]:votes[id]?.own??null;}
 function updateBringControls(){const n=Object.keys(bringDraft).length;$('bringDraftCount').textContent=n?n+' alteração(ões) a confirmar.':'Nenhuma alteração pendente.';bringSubmit.disabled=!canWrite()||!configured||!confirmed||busy||!n;bringSubmit.textContent=busy?'Aguarde…':'Confirmar o que vou levar';bringList.querySelectorAll('button').forEach(b=>{b.disabled=(busy&&!readSyncActive)||!canWrite()||configured&&!confirmed||b.dataset.itemId?.startsWith('extra-')&&!extraReady;});updateExtraControls();}
@@ -314,7 +354,11 @@ function ensureReadBridge(timeout){if(ready&&peer)return Promise.resolve();if(br
 function connect(){return load(true);}
 window.addEventListener('message',e=>{const d=e.data;if(!configured||!validOrigin(e.origin)||!d||d.kind!=='el-shopping'||d.nonce!==nonce)return;if(d.type==='ready'&&!peer){peer=e.source;peerOrigin=e.origin;ready=true;const wait=bridgeWait;bridgeWait=null;endConnectionWait();wait?.resolve();syncOperationLoading();return;}if(e.source!==peer||e.origin!==peerOrigin||d.type!=='reply'||!pending||d.requestId!==pending.id)return;const p=pending;pending=null;clearTimeout(p.timer);if(!d.result?.ok)p.reject(Error(d.result?.error||'Falha ao consultar a planilha.'));else p.resolve(d.result);});
 function rpc(action,extra={},timeout=30000){return new Promise((resolve,reject)=>{if(!canWrite()&&!(member&&guestReadActions.has(action))&&!(canFinance()&&financeActions.has(action))&&action!=='expenseProfiles')return reject(Error('Perfil somente leitura.'));if(!peer||!ready)return reject(Error('Conexão ainda não disponível.'));if(pending)return reject(Error('Já existe uma operação em andamento.'));const id=++seq;pending={id,action,resolve,reject,timer:setTimeout(()=>failPending('Sem confirmação da planilha. Tente novamente.'),timeout)};syncOperationLoading();peer.postMessage({kind:'el-shopping-request',nonce,requestId:id,action,member,code:'',...extra},peerOrigin);});}
-async function load(interactive=true){if(!configured||!member||busy||pending)return;const initial=!confirmed;busy=true;readSyncActive=true;passiveRefresh=!interactive;reviewNotice='';retry.hidden=true;bringRetry.hidden=true;updateControls();say(isGuest()?'Consultando os dados do grupo…':'Consultando suas respostas e os votos do grupo…');if(reviewPanel.open)renderReview();try{const r=await readWithRetry('load',(_a,_b,budget)=>readModule('core',budget),ensureReadBridge);readSyncActive=false;const p=applyState(r,initial);if(initial||!routeGoalReady)routeGoalStatus.textContent=routeHint();if(initial||interactive)say(contributionText(p));render();renderBring();}catch(e){readSyncActive=false;setSyncError(e);if(!expenseReady&&expensesPanel.open&&!syncAuthFailed)financeRequested=true;reportLoadError(mapSyncError);}finally{busy=false;readSyncActive=false;passiveRefresh=false;updateControls();if(reviewPanel.open)renderReview();if(confirmed){await updateOutbox();if(outboxRows.length&&!syncAuthFailed)void drainOutbox(false);}flushFinanceRequest();}}
+async function load(interactive=true){if(!configured||!member||busy||pending)return;const initial=!confirmed;busy=true;readSyncActive=true;passiveRefresh=!interactive;reviewNotice='';retry.hidden=true;bringRetry.hidden=true;updateControls();say(isGuest()?'Consultando os dados do grupo…':'Consultando suas respostas e os votos do grupo…');if(reviewPanel.open)renderReview();try{const r=await readWithRetry('load',(_a,_b,budget)=>readModule('core',budget),ensureReadBridge);readSyncActive=false;const p=applyState(r,initial);if(initial||!routeGoalReady)routeGoalStatus.textContent=routeHint();if(initial||interactive)say(contributionText(p));render();renderBring();}catch(e){readSyncActive=false;const msg=syncErrorMessage(e);
+    if(syncErrorKind(e)==='auth')setSyncError(e);
+    if(!expenseReady&&expensesPanel.open&&!syncAuthFailed)financeRequested=true;
+    say(msg);retry.hidden=false;bringRetry.hidden=false;
+    if(reviewPanel.open&&!syncAuthFailed)scheduleReviewRefresh();}finally{busy=false;readSyncActive=false;passiveRefresh=false;updateControls();if(reviewPanel.open)renderReview();if(confirmed){await updateOutbox();if(outboxRows.length&&!syncAuthFailed)void drainOutbox(false);}flushFinanceRequest();}}
 async function save(){if(!canWrite()||!confirmed||busy||!configured||!Object.keys(draft).length)return;busy=true;retry.hidden=true;updateControls();say('Registrando na sua coluna…');saveId=saveId||crypto.randomUUID();try{const result=await durableWrite('save',{submissionId:saveId,changes:{...draft}});const p=applyState(result);draft={};saveId='';say('Respostas registradas! '+contributionText(p));render();renderBring();}catch(e){if(e.savedLocally){draft={};saveId='';render();say(e.message);}else{say(e.message+' Suas escolhas continuam no rascunho.');retry.hidden=false;}}finally{busy=false;updateControls();}}
 
 // Despesas privadas V1.56 — métodos de rateio, dívidas, acertos e histórico.
