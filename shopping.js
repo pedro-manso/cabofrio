@@ -379,31 +379,46 @@ setInterval(refreshVisible,30000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVisible();});
 window.addEventListener('online',()=>{cancelFinanceRetry();if(member&&(!confirmed||bringPanel.open||panel.open)&&!syncAuthFailed)queueGoals(loginGeneration,0,true);if(reviewPanel.open)scheduleReviewRefresh();else refreshVisible();});
 setInterval(()=>{if(financeRequested&&!document.hidden)flushFinanceRequest();},1000);
-function bringCurrent(id){return Object.hasOwn(bringDraft,id)?bringDraft[id]:votes[id]?.own??null;}
-function updateBringControls(){const n=Object.keys(bringDraft).length;$('bringDraftCount').textContent=n?n+' alteração(ões) a confirmar.':'Nenhuma alteração pendente.';bringSubmit.disabled=!canWrite()||!configured||!confirmed||busy||!n;bringSubmit.textContent=busy?'Aguarde…':'Confirmar o que vou levar';bringList.querySelectorAll('button').forEach(b=>{b.disabled=(busy&&!readSyncActive)||!canWrite()||configured&&!confirmed||b.dataset.itemId?.startsWith('extra-')&&!extraReady;});updateExtraControls();updateBringExport();}
+const validBringQuantity=n=>Number.isInteger(n)&&n>=1&&n<=999;
+function bringQty(v,who){return validBringQuantity(v?.quantities?.[who])?v.quantities[who]:1;}
+function bringCurrent(id){const v=votes[id];return Object.hasOwn(bringDraft,id)?(bringDraft[id]||0):v?.own===true?bringQty(v,member):0;}
+function bringConfirmedQty(id){const v=votes[id];return v?.own===true?bringQty(v,member):0;}
 function confirmedCarriers(v,who){if(!v||!Array.isArray(v.carriers)||v.carriers.length!==v.yes||new Set(v.carriers).size!==v.carriers.length||v.carriers.some(n=>!people.includes(n))||v.carriers.includes(who)!==(v.own===true))return null;return v.carriers;}
+function confirmedBringQuantities(v,who){
+  const names=confirmedCarriers(v,who);
+  if(!names||!v.quantities||typeof v.quantities!=='object'||Array.isArray(v.quantities)||Object.keys(v.quantities).length!==names.length||names.some(n=>!validBringQuantity(v.quantities[n])))return null;
+  return names.map(name=>({name,quantity:v.quantities[name]}));
+}
+function bringQuantityReady(){return confirmed&&extraReady&&allBring().every(item=>confirmedBringQuantities(votes[item.id],member)!==null);}
+function updateBringControls(){
+  const n=Object.keys(bringDraft).length,qtyReady=bringQuantityReady();
+  $('bringDraftCount').textContent=n?n+' alteração(ões) a confirmar.':confirmed&&extraReady&&!qtyReady?'Aguardando as quantidades da integração.':'Nenhuma alteração pendente.';
+  bringSubmit.disabled=!canWrite()||!configured||!qtyReady||busy||!n;bringSubmit.textContent=busy?'Aguarde…':'Confirmar o que vou levar';
+  bringList.querySelectorAll('button').forEach(b=>{b.disabled=busy||!canWrite()||!qtyReady;});
+  updateExtraControls();updateBringExport();
+}
 function bringExportReport(items,data,who){
   const rows=[];
   const clean=value=>String(value).replace(/\s+/g,' ').trim();
   for(const item of items){
     const vote=data[item.id];
     if(!vote||!Number.isInteger(vote.yes)||vote.yes<0)return null;
-    const names=confirmedCarriers(vote,who);
-    // Não exportar uma lista incompleta como se os compromissos fossem inexistentes.
-    if(!names&&vote.yes!==0)return null;
-    rows.push({name:clean(item.name),names:names||[]});
+    const names=confirmedBringQuantities(vote,who);
+    // Não exportar quantidades que ainda não foram confirmadas pelo servidor.
+    if(!names)return null;
+    rows.push({name:clean(item.name),names});
   }
   const assigned=rows.filter(row=>row.names.length).sort((a,b)=>b.names.length-a.names.length);
   const unassigned=rows.filter(row=>!row.names.length);
   return [
     '*🎒 EU LEVO! — Entre Lagos*',
     '*✅ Itens que alguém está levando*',
-    assigned.length?assigned.map(row=>'• *'+row.name+'*\n> Pessoal levando: '+row.names.map(clean).join(', ')).join('\n\n'):'• Nenhum item confirmado.',
+    assigned.length?assigned.map(row=>'• *'+row.name+'*\n> Pessoal levando: '+row.names.map(entry=>clean(entry.name)+' ('+entry.quantity+')').join(', ')).join('\n\n'):'• Nenhum item confirmado.',
     '*⚠️ Ninguém está levando:*',
     unassigned.length?unassigned.map(row=>'• '+row.name).join('\n'):'• Todos os itens têm responsáveis!'
   ].join('\n\n');
 }
-function currentBringExport(){return confirmed&&extraReady?bringExportReport(allBring(),votes,member):null;}
+function currentBringExport(){return bringQuantityReady()?bringExportReport(allBring(),votes,member):null;}
 function setBringExportStatus(message){const status=$('bringExportStatus');if(status){status.textContent=message;status.hidden=!message;}}
 function updateBringExport(){
   const button=$('bringExport');if(!button)return;
@@ -433,16 +448,93 @@ async function copyBringExport(){
     catch{setBringExportStatus('Copie o texto selecionado.');}
   }
 }
-function bringDetail(v){const detail=node('div',undefined,'bring-detail');if(!confirmed&&!cachedGoals){detail.textContent='Aguardando confirmação da planilha.';return detail;}const names=confirmedCarriers(v,member);if(names&&names.length){detail.classList.add('bring-carriers');detail.setAttribute('aria-label','Confirmado por '+names.join(', '));for(const name of names)detail.append(node('span',name,'bring-person-badge'));}else if(v.yes===0){detail.textContent='Ninguém confirmou ainda';}else{detail.textContent=v.yes+' '+(v.yes===1?'pessoa confirmou':'pessoas confirmaram')+' · nomes após atualizar a integração';}return detail;}
-function renderBring(){bringList.replaceChildren();for(const item of allBring()){const row=node('div',undefined,'shopping-item'),info=node('div'),name=node('div',item.name,'shopping-item-name'),v=votes[item.id]||{yes:0},detail=bringDetail(v);info.append(name,detail);const btn=node('button',bringCurrent(item.id)===true?'✓ Eu levo':'Eu levo','shopping-choice');btn.type='button';btn.dataset.itemId=item.id;btn.dataset.vote='yes';btn.setAttribute('aria-pressed',String(bringCurrent(item.id)===true));btn.onclick=()=>{if(!canWrite()||busy||configured&&!confirmed||item.id.startsWith('extra-')&&!extraReady)return;const old=votes[item.id]?.own??null,now=bringCurrent(item.id)===true;if(!now){if(old===true)delete bringDraft[item.id];else bringDraft[item.id]=true;}else{if(old===true)bringDraft[item.id]=false;else delete bringDraft[item.id];}bringSaveId='';btn.textContent=bringCurrent(item.id)===true?'✓ Eu levo':'Eu levo';btn.setAttribute('aria-pressed',String(bringCurrent(item.id)===true));updateBringControls();};row.append(info,btn);bringList.append(row);}updateBringControls();}
+function bringDetail(v){
+  const detail=node('div',undefined,'bring-detail');
+  if(!confirmed&&!cachedGoals){detail.textContent='Aguardando confirmação da planilha.';return detail;}
+  const names=confirmedCarriers(v,member);
+  if(names&&names.length){
+    const quantities=confirmedBringQuantities(v,member);
+    const labels=quantities?quantities.map(entry=>entry.name+' ('+entry.quantity+')'):names;
+    detail.classList.add('bring-carriers');detail.setAttribute('aria-label','Confirmado por '+labels.join(', '));
+    for(const label of labels)detail.append(node('span',label,'bring-person-badge'));
+  }else if(v.yes===0){detail.textContent='Ninguém confirmou ainda';}
+  else{detail.textContent=v.yes+' '+(v.yes===1?'pessoa confirmou':'pessoas confirmaram')+' · nomes após atualizar a integração';}
+  return detail;
+}
+let bringQuantityEdit=null;
+function renderBring(){
+  const scroll=bringPanel.querySelector('.shopping-body'),top=scroll.scrollTop;
+  bringList.replaceChildren();
+  for(const item of allBring()){
+    const row=node('div',undefined,'shopping-item'),info=node('div'),name=node('div',item.name,'shopping-item-name'),v=votes[item.id]||{yes:0},detail=bringDetail(v);
+    info.append(name,detail);
+    const qty=bringCurrent(item.id),btn=node('button',qty>0?'✓ Eu levo ('+qty+')':'Eu levo','shopping-choice');
+    btn.type='button';btn.dataset.itemId=item.id;btn.dataset.vote='yes';btn.setAttribute('aria-pressed',String(qty>0));
+    btn.setAttribute('aria-label',qty>0?'Editar quantidade de '+item.name+': '+qty:'Eu levo — '+item.name);
+    btn.title=qty>0?'Alterar quantidade ou remover compromisso':'Informar quantidade';
+    btn.setAttribute('aria-haspopup','dialog');btn.setAttribute('aria-controls','bringQuantityDialog');
+    btn.onclick=()=>{if(!canWrite()||busy||!bringQuantityReady())return;openBringQuantity(item);};
+    row.append(info,btn);bringList.append(row);
+  }
+  updateBringControls();scroll.scrollTop=top;
+}
+function updateBringQuantityStepper(){
+  const input=$('bringQuantityValue'),qty=Number(input.value);
+  $('bringQuantityMinus').disabled=!validBringQuantity(qty)||qty<=1;
+  $('bringQuantityPlus').disabled=!validBringQuantity(qty)||qty>=999;
+}
+function openBringQuantity(item,extra=false){
+  const modal=$('bringQuantityDialog');if(!modal||!canWrite()||busy||!bringQuantityReady())return;
+  const qty=extra?0:bringCurrent(item.id);
+  bringQuantityEdit={item,extra,who:member};
+  $('bringQuantityTitle').textContent=qty>0?'Editar quantidade':'Quanto você vai levar?';
+  $('bringQuantityItem').textContent=item.name;
+  $('bringQuantityValue').value=String(qty||1);
+  $('bringQuantityStatus').textContent='';
+  $('bringQuantityRemove').hidden=extra||qty===0;
+  $('bringQuantitySubmit').textContent=extra?'Cadastrar item':qty>0?'Salvar quantidade':'Confirmar quantidade';
+  updateBringQuantityStepper();
+  if(!modal.open)modal.showModal();
+  $('bringQuantityTitle').focus({preventScroll:true});
+}
+function applyBringQuantityDraft(id,qty){
+  if(qty===bringConfirmedQty(id))delete bringDraft[id];
+  else bringDraft[id]=qty||false;
+  bringSaveId='';renderBring();
+  bringStatus.textContent=Object.keys(bringDraft).length?'Quantidade atualizada no rascunho. Confirme o que você vai levar.':'Nenhuma alteração pendente.';
+  const button=Array.from(bringList.querySelectorAll('button')).find(b=>b.dataset.itemId===id);
+  button?.focus({preventScroll:true});
+}
+function closeBringQuantity(){const modal=$('bringQuantityDialog');if(modal?.open)modal.close();}
+if($('bringQuantityDialog')){
+  $('bringQuantityDialog').addEventListener('close',()=>{bringQuantityEdit=null;});
+  $('bringQuantityClose').onclick=closeBringQuantity;$('bringQuantityCancel').onclick=closeBringQuantity;
+  $('bringQuantityValue').addEventListener('input',()=>{$('bringQuantityStatus').textContent='';updateBringQuantityStepper();});
+  $('bringQuantityMinus').onclick=()=>{$('bringQuantityValue').stepDown();updateBringQuantityStepper();};
+  $('bringQuantityPlus').onclick=()=>{$('bringQuantityValue').stepUp();updateBringQuantityStepper();};
+  $('bringQuantityRemove').onclick=()=>{
+    const edit=bringQuantityEdit;if(!edit||edit.extra||edit.who!==member||!canWrite()||!bringQuantityReady())return;
+    closeBringQuantity();applyBringQuantityDraft(edit.item.id,0);
+  };
+  $('bringQuantityForm').addEventListener('submit',e=>{
+    e.preventDefault();
+    const edit=bringQuantityEdit,qty=Number($('bringQuantityValue').value);
+    if(!edit||edit.who!==member||!canWrite()||!bringQuantityReady())return;
+    if(!validBringQuantity(qty)){$('bringQuantityStatus').textContent='Informe uma quantidade inteira entre 1 e 999.';return;}
+    if(edit.extra&&busy){$('bringQuantityStatus').textContent='Aguarde o término da sincronização.';return;}
+    closeBringQuantity();
+    if(edit.extra){void addExtra('bringExtra','Deixa que eu levo',qty);return;}
+    applyBringQuantityDraft(edit.item.id,qty);
+  });
+}
 function openBring(){if(!member){bringAfterIdentity=true;identify();return;}if(!bringPanel.open){openContentModal(bringPanel);bringLaunch.setAttribute('aria-expanded','true');}if(!confirmed||Date.now()-(syncTimes.get('core')||0)>15000)queueGoals(loginGeneration,0,true);}
-bringLaunch.onclick=openBring;$('bringClose').onclick=()=>bringPanel.close();bringPanel.addEventListener('close',()=>{bringLaunch.setAttribute('aria-expanded','false');const modal=$('bringExportDialog');if(modal?.open)modal.close();});$('bringChange').onclick=()=>identify();
+bringLaunch.onclick=openBring;$('bringClose').onclick=()=>bringPanel.close();bringPanel.addEventListener('close',()=>{bringLaunch.setAttribute('aria-expanded','false');const modal=$('bringExportDialog');if(modal?.open)modal.close();closeBringQuantity();});$('bringChange').onclick=()=>identify();
 if($('bringExport')){$('bringExport').onclick=openBringExport;$('bringExportClose').onclick=()=>$('bringExportDialog').close();$('bringExportCopy').onclick=copyBringExport;}
-async function saveBring(){if(!canWrite()||!confirmed||busy||!configured||!Object.keys(bringDraft).length)return;busy=true;bringRetry.hidden=true;updateControls();bringStatus.textContent='Registrando o que você vai levar…';bringSaveId=bringSaveId||crypto.randomUUID();try{const result=await durableWrite('save',{submissionId:bringSaveId,changes:{...bringDraft}});const p=applyState(result,false);bringDraft={};bringSaveId='';render();renderBring();status.textContent=contributionText(p);bringStatus.textContent='Compromissos confirmados!';}catch(e){if(e.savedLocally){bringDraft={};bringSaveId='';renderBring();bringStatus.textContent=e.message;}else{bringStatus.textContent=e.message+' Suas escolhas continuam no rascunho.';bringRetry.hidden=false;}}finally{busy=false;updateControls();}}
+async function saveBring(){if(!canWrite()||!bringQuantityReady()||busy||!configured||!Object.keys(bringDraft).length)return;busy=true;bringRetry.hidden=true;updateControls();bringStatus.textContent='Registrando o que você vai levar…';bringSaveId=bringSaveId||crypto.randomUUID();try{const result=await durableWrite('save',{submissionId:bringSaveId,changes:{...bringDraft},expectedVotes:Object.fromEntries(Object.keys(bringDraft).map(k=>[k,votes[k]?.own===true?bringQty(votes[k],member):votes[k]?.own??null]))});const p=applyState(result,false);bringDraft={};bringSaveId='';render();renderBring();status.textContent=contributionText(p);bringStatus.textContent='Compromissos confirmados!';}catch(e){if(e.savedLocally){bringDraft={};bringSaveId='';renderBring();bringStatus.textContent=e.message;}else{bringStatus.textContent=e.message+' Suas escolhas continuam no rascunho.';bringRetry.hidden=false;}}finally{busy=false;updateControls();}}
 bringSubmit.onclick=saveBring;bringRetry.onclick=()=>{if(!busy&&ready&&confirmed&&Object.keys(bringDraft).length){saveBring();return;}syncAuthFailed=false;queueGoals(loginGeneration,0,true);};
-function updateExtraControls(){const enabled=canWrite()&&configured&&confirmed&&extraReady&&!busy;for(const key of ['suggest','bringExtra']){$(key+'Name').disabled=!enabled;$(key+'Add').disabled=!enabled;$(key+'Hint').textContent=!configured?'Integração não configurada.':!confirmed?'Aguardando confirmação da planilha.':!extraReady?'Novos itens exigem a atualização do Apps Script pelo organizador.':key==='suggest'?'Sua sugestão é registrada com seu voto Quero.':'O cadastro confirma que você vai levar o item.';}}
-async function addExtra(key,type){if(!canWrite()||!configured||!confirmed||!extraReady||busy)return;const input=$(key+'Name'),name=input.value.trim().replace(/\s+/g,' ');if(name.length<2||name.length>90||/^[=+@-]/.test(name)){input.setCustomValidity('Use de 2 a 90 caracteres, sem começar com =, +, @ ou -.');input.reportValidity();return;}const dest=key==='suggest'?status:bringStatus;busy=true;updateControls();dest.textContent='Registrando novo item…';if(!addAttempt||addAttempt.type!==type||addAttempt.name!==name)addAttempt={type,name,id:crypto.randomUUID()};try{const res=await durableWrite('add',{submissionId:addAttempt.id,itemType:type,name});const p=applyState(res,false);input.value='';addAttempt=null;render();renderBring();status.textContent=contributionText(p);dest.textContent=key==='suggest'?'Sugestão registrada com seu voto Quero. '+contributionText(p):'Novo compromisso confirmado!';}catch(e){if(e.savedLocally){input.value='';addAttempt=null;dest.textContent=e.message;}else dest.textContent=e.message+' O texto foi preservado.';}finally{busy=false;updateControls();}}
-suggestForm.addEventListener('submit',e=>{e.preventDefault();addExtra('suggest','Sugestões');});bringExtraForm.addEventListener('submit',e=>{e.preventDefault();addExtra('bringExtra','Deixa que eu levo');});for(const key of ['suggest','bringExtra'])$(key+'Name').addEventListener('input',e=>{e.target.setCustomValidity('');});
+function updateExtraControls(){const enabled=canWrite()&&configured&&confirmed&&extraReady&&!busy;for(const key of ['suggest','bringExtra']){const allowed=enabled&&(key!=='bringExtra'||bringQuantityReady());$(key+'Name').disabled=!allowed;$(key+'Add').disabled=!allowed;$(key+'Hint').textContent=!configured?'Integração não configurada.':!confirmed?'Aguardando confirmação da planilha.':!extraReady?'Novos itens exigem a atualização do Apps Script pelo organizador.':key==='suggest'?'Sua sugestão é registrada com seu voto Quero.':!bringQuantityReady()?'Aguardando as quantidades da integração.':'Informe a quantidade ao cadastrar o item.';}}
+async function addExtra(key,type,quantity=null){if(!canWrite()||!configured||!confirmed||!extraReady||busy)return;if(key==='bringExtra'&&(!bringQuantityReady()||!validBringQuantity(quantity)))return;const input=$(key+'Name'),name=input.value.trim().replace(/\s+/g,' ');if(name.length<2||name.length>90||/^[=+@-]/.test(name)){input.setCustomValidity('Use de 2 a 90 caracteres, sem começar com =, +, @ ou -.');input.reportValidity();return;}const dest=key==='suggest'?status:bringStatus;busy=true;updateControls();dest.textContent='Registrando novo item…';if(!addAttempt||addAttempt.type!==type||addAttempt.name!==name||addAttempt.quantity!==quantity)addAttempt={type,name,quantity,id:crypto.randomUUID()};try{const res=await durableWrite('add',{submissionId:addAttempt.id,itemType:type,name,...(quantity!==null?{quantity}:{})});const p=applyState(res,false);input.value='';addAttempt=null;render();renderBring();status.textContent=contributionText(p);dest.textContent=key==='suggest'?'Sugestão registrada com seu voto Quero. '+contributionText(p):'Novo compromisso confirmado!';}catch(e){if(e.savedLocally){input.value='';addAttempt=null;dest.textContent=e.message;}else dest.textContent=e.message+' O texto foi preservado.';}finally{busy=false;updateControls();}}
+suggestForm.addEventListener('submit',e=>{e.preventDefault();addExtra('suggest','Sugestões');});bringExtraForm.addEventListener('submit',e=>{e.preventDefault();const input=$('bringExtraName'),name=input.value.trim().replace(/\s+/g,' ');if(name.length<2||name.length>90||/^[=+@-]/.test(name)){input.setCustomValidity('Use de 2 a 90 caracteres, sem começar com =, +, @ ou -.');input.reportValidity();return;}openBringQuantity({name},true);});for(const key of ['suggest','bringExtra'])$(key+'Name').addEventListener('input',e=>{e.target.setCustomValidity('');});
 function failPending(err){if(!pending)return;const p=pending;pending=null;clearTimeout(p.timer);p.reject(Error(err));}
 function validOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'));}catch{return false;}}
 function ensureReadBridge(timeout){if(ready&&peer)return Promise.resolve();if(bridgeWait)return bridgeWait.promise;endConnectionWait();if(bridge)bridge.remove();peer=null;peerOrigin='';ready=false;connecting=true;nonce=crypto.randomUUID();const token=nonce;let resolveWait,rejectWait;const promise=new Promise((resolve,reject)=>{resolveWait=resolve;rejectWait=reject;});bridgeWait={promise,resolve:resolveWait,reject:rejectWait,token};connectionTimer=setTimeout(()=>{if(bridgeWait?.token!==token)return;const wait=bridgeWait;bridgeWait=null;endConnectionWait();bridge?.remove();bridge=null;nonce='';wait.reject(Error('Tempo limite de conexão com a planilha.'));syncOperationLoading();},timeout);try{bridge=node('iframe');bridge.className='shopping-bridge';bridge.title='Conexão segura à planilha';bridge.src=endpoint+'?bridge='+encodeURIComponent(token);document.body.append(bridge);syncOperationLoading();}catch(e){const wait=bridgeWait;bridgeWait=null;endConnectionWait();nonce='';wait.reject(Error('Falha ao conectar à planilha.'));}return promise;}
