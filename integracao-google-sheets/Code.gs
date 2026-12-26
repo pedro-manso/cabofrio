@@ -1,4 +1,4 @@
-// Entre Lagos V1.82 — pagamentos com excedente convertido em crédito; seleção pública de perfil, sem autenticação de acesso. Configure SPREADSHEET_ID e preserve as demais propriedades do script.
+// Entre Lagos V1.83 — leitura materializada por módulo, persistência oficial na planilha; seleção pública de perfil, sem autenticação de acesso. Configure SPREADSHEET_ID e preserve as demais propriedades do script.
 const PEOPLE=["Peu","Pedro Picanco","Joao","Marcos","Anna","Luiza","Clara","Gabriel"];
 const CATALOG=[{"id":"c1-01","category":"Café da manhã","name":"Pão de forma e pão francês"},{"id":"c1-02","category":"Café da manhã","name":"Pão de queijo congelado"},{"id":"c1-03","category":"Café da manhã","name":"Presunto, queijo e peito de peru"},{"id":"c1-04","category":"Café da manhã","name":"Requeijão e manteiga"},{"id":"c1-05","category":"Café da manhã","name":"Ovos"},{"id":"c1-06","category":"Café da manhã","name":"Café e filtros"},{"id":"c1-07","category":"Café da manhã","name":"Leite"},{"id":"c1-08","category":"Café da manhã","name":"Achocolatado"},{"id":"c1-09","category":"Café da manhã","name":"Iogurte"},{"id":"c1-10","category":"Café da manhã","name":"Granola"},{"id":"c1-11","category":"Café da manhã","name":"Banana, mamão e outras frutas"},{"id":"c1-12","category":"Café da manhã","name":"Suco de frutas"},{"id":"c2-01","category":"Snacks e petiscos","name":"Doritos, Ruffles e outros chips"},{"id":"c2-02","category":"Snacks e petiscos","name":"Amendoim e castanhas"},{"id":"c2-03","category":"Snacks e petiscos","name":"Pipoca de micro-ondas"},{"id":"c2-04","category":"Snacks e petiscos","name":"Biscoitos doces e salgados"},{"id":"c2-05","category":"Snacks e petiscos","name":"Torradas"},{"id":"c2-06","category":"Snacks e petiscos","name":"Patês e antepastos"},{"id":"c2-07","category":"Snacks e petiscos","name":"Salaminho"},{"id":"c2-08","category":"Snacks e petiscos","name":"Queijos para petiscar"},{"id":"c2-09","category":"Snacks e petiscos","name":"Azeitonas"},{"id":"c2-10","category":"Snacks e petiscos","name":"Nachos e molhos"},{"id":"c2-11","category":"Snacks e petiscos","name":"Chocolate e bombons"},{"id":"c2-12","category":"Snacks e petiscos","name":"Uvas e frutas refrescantes"},{"id":"c2-13","category":"Snacks e petiscos","name":"Barras de cereal"},{"id":"c3-01","category":"Refeições rápidas","name":"Arroz"},{"id":"c3-02","category":"Refeições rápidas","name":"Macarrão"},{"id":"c3-03","category":"Refeições rápidas","name":"Molho de tomate"},{"id":"c3-04","category":"Refeições rápidas","name":"Carne moída"},{"id":"c3-05","category":"Refeições rápidas","name":"Filé de frango"},{"id":"c3-06","category":"Refeições rápidas","name":"Hambúrguer congelado"},{"id":"c3-07","category":"Refeições rápidas","name":"Pão de hambúrguer"},{"id":"c3-08","category":"Refeições rápidas","name":"Pizza congelada"},{"id":"c3-09","category":"Refeições rápidas","name":"Lasanha congelada"},{"id":"c3-10","category":"Refeições rápidas","name":"Batata frita congelada"},{"id":"c3-11","category":"Refeições rápidas","name":"Salsicha e pão de cachorro-quente"},{"id":"c3-12","category":"Refeições rápidas","name":"Wraps ou Rap10"},{"id":"c3-13","category":"Refeições rápidas","name":"Alface e tomate"},{"id":"c3-14","category":"Refeições rápidas","name":"Atum em lata"},{"id":"c3-15","category":"Refeições rápidas","name":"Maionese, ketchup e mostarda"},{"id":"c3-16","category":"Refeições rápidas","name":"Azeite, óleo, sal e temperos"},{"id":"c4-01","category":"Churrasco e confraternização","name":"Picanha ou contrafilé"},{"id":"c4-02","category":"Churrasco e confraternização","name":"Linguiça"},{"id":"c4-03","category":"Churrasco e confraternização","name":"Frango temperado"},{"id":"c4-04","category":"Churrasco e confraternização","name":"Pão de alho"},{"id":"c4-05","category":"Churrasco e confraternização","name":"Queijo coalho"},{"id":"c4-06","category":"Churrasco e confraternização","name":"Farofa"},{"id":"c4-07","category":"Churrasco e confraternização","name":"Ingredientes para vinagrete"},{"id":"c4-08","category":"Churrasco e confraternização","name":"Carvão"},{"id":"c4-09","category":"Churrasco e confraternização","name":"Acendedor de churrasqueira"},{"id":"c5-01","category":"Bebidas não alcoólicas","name":"Água mineral"},{"id":"c5-02","category":"Bebidas não alcoólicas","name":"Água com gás"},{"id":"c5-03","category":"Bebidas não alcoólicas","name":"Coca-Cola normal e zero"},{"id":"c5-04","category":"Bebidas não alcoólicas","name":"Guaraná"},{"id":"c5-05","category":"Bebidas não alcoólicas","name":"Suco integral"},{"id":"c5-06","category":"Bebidas não alcoólicas","name":"Água de coco"},{"id":"c5-07","category":"Bebidas não alcoólicas","name":"Chá gelado"},{"id":"c5-08","category":"Bebidas não alcoólicas","name":"Isotônicos"},{"id":"c5-09","category":"Bebidas não alcoólicas","name":"Energéticos em pequena quantidade"},{"id":"c6-01","category":"Bebidas alcoólicas","name":"Espumante para o brinde da virada"},{"id":"c6-02","category":"Bebidas alcoólicas","name":"Cervejas em quantidade moderada"},{"id":"c6-03","category":"Bebidas alcoólicas","name":"Ice"},{"id":"c6-04","category":"Bebidas alcoólicas","name":"Gin tônica pronta em lata"},{"id":"c6-05","category":"Bebidas alcoólicas","name":"Moscow Mule pronto"},{"id":"c6-06","category":"Bebidas alcoólicas","name":"Caipirinha pronta"},{"id":"c6-07","category":"Bebidas alcoólicas","name":"Aperol Spritz pronto"},{"id":"c6-08","category":"Bebidas alcoólicas","name":"Limão"},{"id":"c6-09","category":"Bebidas alcoólicas","name":"Gelo"},{"id":"c7-01","category":"Higiene pessoal","name":"Papel higiênico"},{"id":"c7-02","category":"Higiene pessoal","name":"Sabonete"},{"id":"c7-03","category":"Higiene pessoal","name":"Shampoo e condicionador"},{"id":"c7-04","category":"Higiene pessoal","name":"Pasta de dente"},{"id":"c7-05","category":"Higiene pessoal","name":"Desodorante"},{"id":"c7-06","category":"Higiene pessoal","name":"Protetor solar facial e corporal"},{"id":"c7-07","category":"Higiene pessoal","name":"Repelente"},{"id":"c7-08","category":"Higiene pessoal","name":"Pós-sol"},{"id":"c7-09","category":"Higiene pessoal","name":"Lenços umedecidos"},{"id":"c7-10","category":"Higiene pessoal","name":"Álcool em gel"},{"id":"c7-11","category":"Higiene pessoal","name":"Absorventes"},{"id":"c8-01","category":"Limpeza e manutenção da casa","name":"Detergente"},{"id":"c8-02","category":"Limpeza e manutenção da casa","name":"Esponja de louça"},{"id":"c8-03","category":"Limpeza e manutenção da casa","name":"Papel-toalha"},{"id":"c8-04","category":"Limpeza e manutenção da casa","name":"Sacos de lixo reforçados"},{"id":"c8-05","category":"Limpeza e manutenção da casa","name":"Desinfetante"},{"id":"c8-06","category":"Limpeza e manutenção da casa","name":"Multiuso"},{"id":"c8-07","category":"Limpeza e manutenção da casa","name":"Sabão para roupas"},{"id":"c8-08","category":"Limpeza e manutenção da casa","name":"Panos de limpeza"},{"id":"c8-09","category":"Limpeza e manutenção da casa","name":"Papel-alumínio"},{"id":"c8-10","category":"Limpeza e manutenção da casa","name":"Plástico-filme"},{"id":"c8-11","category":"Limpeza e manutenção da casa","name":"Guardanapos"},{"id":"c8-12","category":"Limpeza e manutenção da casa","name":"Copos reutilizáveis"},{"id":"c8-13","category":"Limpeza e manutenção da casa","name":"Pratos e talheres extras"},{"id":"c9-01","category":"Luau e festa da virada","name":"Cooler ou bolsa térmica"},{"id":"c9-02","category":"Luau e festa da virada","name":"Gelo extra"},{"id":"c9-03","category":"Luau e festa da virada","name":"Cangas e toalhas de praia"},{"id":"c9-04","category":"Luau e festa da virada","name":"Cadeiras de praia"},{"id":"c9-05","category":"Luau e festa da virada","name":"Caixa de som portátil"},{"id":"c9-06","category":"Luau e festa da virada","name":"Power bank"},{"id":"c9-07","category":"Luau e festa da virada","name":"Lanternas recarregáveis"},{"id":"c9-08","category":"Luau e festa da virada","name":"Iluminação LED a bateria"},{"id":"c9-09","category":"Luau e festa da virada","name":"Copos reutilizáveis para a praia"},{"id":"c9-10","category":"Luau e festa da virada","name":"Sacolas para recolher o lixo"},{"id":"c9-11","category":"Luau e festa da virada","name":"Baralho e jogos de cartas"},{"id":"c9-12","category":"Luau e festa da virada","name":"Bolsas impermeáveis para celulares"},{"id":"c9-13","category":"Luau e festa da virada","name":"Abridor de garrafas"},{"id":"c9-14","category":"Luau e festa da virada","name":"Kit básico de primeiros socorros"}];
 const HEADERS=['ID','Categoria','Produto',...PEOPLE,'Quero','Não quero','Sem resposta'];
@@ -34,7 +34,73 @@ const BRIDGE="<!doctype html><html><head><base target=\"_top\"><meta charset=\"u
 function doGet(e){const nonce=String(e&&e.parameter&&e.parameter.bridge||'');if(!/^[a-f0-9-]{36}$/i.test(nonce))return HtmlService.createHtmlOutput('Abra a lista de compras pelo Entre Lagos.');return HtmlService.createHtmlOutput(BRIDGE.replace('NONCE_VALUE',JSON.stringify(nonce))).setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL).setTitle('Entre Lagos — conexão de compras');}
 // O perfil selecionado identifica o autor; não comprova sua identidade.
 function auth_(member,code){const id=groupAccess_(),index=PEOPLE.indexOf(member);if(index<0)throw Error('Participante inválido.');return {id,index};}
-function readAuth_(member,code){return financeAuth_(member,code);}
+function readAuth_(member,code){
+  const id=groupAccess_(),index=PEOPLE.indexOf(member);
+  if(index>=0)return {id,index,member};
+  const roster=readRoster_(id),name=roster.members.find(n=>!PEOPLE.includes(n)&&keyName_(n)===keyName_(member));
+  if(!name)throw Error('Participante inválido.');
+  return {id,index:-1,member:name};
+}
+// Replica de leitura descartável e compartilhada. Todas as mutações continuam
+// usando a planilha, sob o mesmo lock. Nenhuma informação é publicada no GitHub.
+const REPLICA_TTL_=45,REPLICA_CHUNK_=22000;
+function replicaKey_(id,scope){return 'el:read:v183:'+id+':'+scope;}
+function replicaGet_(id,scope){
+  try{
+    const cache=CacheService.getScriptCache(),key=replicaKey_(id,scope),head=cache.get(key);
+    if(!head)return null;
+    if(head.startsWith('j:'))return JSON.parse(head.slice(2));
+    const m=JSON.parse(head);
+    if(!m.token||!Number.isInteger(m.n)||m.n<1||m.n>100)return null;
+    const keys=Array.from({length:m.n},(_,i)=>key+':'+m.token+':'+i),parts=cache.getAll(keys);
+    if(keys.some(k=>typeof parts[k]!=='string'))return null;
+    return JSON.parse(keys.map(k=>parts[k]).join(''));
+  }catch(e){return null;}
+}
+function replicaPut_(id,scope,data){
+  try{
+    const json=JSON.stringify(data).replace(/[\uD800-\uDFFF]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0')),cache=CacheService.getScriptCache(),key=replicaKey_(id,scope);
+    if(json.length<=REPLICA_CHUNK_){cache.put(key,'j:'+json,REPLICA_TTL_);return;}
+    // Evita o limite de 100KB por chave inclusive com caracteres multibyte.
+    const n=Math.ceil(json.length/REPLICA_CHUNK_);
+    if(n>100)return;
+    const token=Utilities.getUuid(),parts={};
+    for(let i=0;i<n;i++)parts[key+':'+token+':'+i]=json.slice(i*REPLICA_CHUNK_,(i+1)*REPLICA_CHUNK_);
+    cache.putAll(parts,REPLICA_TTL_);
+    cache.put(key,JSON.stringify({token,n}),REPLICA_TTL_);
+  }catch(e){console.warn('Cache de leitura indisponível: '+scope);}
+}
+function replicaRead_(id,scope,loader){
+  const saved=replicaGet_(id,scope);
+  if(saved!==null)return saved;
+  const data=loader();replicaPut_(id,scope,data);return data;
+}
+function readRoster_(id){return replicaRead_(id,'profiles',()=>financeRoster_(id));}
+function readCoreRows_(id){return replicaRead_(id,'core',()=>sheets_(id).rows);}
+function readFinance_(id){return replicaRead_(id,'finance',()=>{const roster=financeRoster_(id);replicaPut_(id,'profiles',roster);return financePayloadFor_(id,roster);});}
+function readMap_(id,index,purchaseRows){
+  const raw=replicaRead_(id,'map',()=>mapSource_());
+  let rows=purchaseRows;
+  if(!rows){try{rows=readCoreRows_(id);}catch(e){console.warn('Ranking indisponível.');}}
+  return mapFromSource_(index,raw,rows,false);
+}
+function replicaInvalidate_(id,scopes){
+  try{CacheService.getScriptCache().removeAll(scopes.map(s=>replicaKey_(id,s)));}catch(e){console.warn('Cache de leitura indisponível.');}
+}
+function withReplicaMutation_(scopes,task){
+  return withLock_(()=>{
+    const id=groupAccess_();
+    // Invalidar antes da escrita também cobre uma falha após persistência parcial.
+    replicaInvalidate_(id,scopes);
+    const result=task();
+    if(result&&result.ok&&scopes.includes('finance')&&result.expensesReady){
+      const {registeredMember,financeMember,ok,...finance}=result;
+      replicaPut_(id,'finance',finance);
+      replicaPut_(id,'profiles',{members:finance.expenseMembers,extra:finance.expenseMemberEvents});
+    }
+    return result;
+  });
+}
 function sheets_(id){const ss=SpreadsheetApp.openById(id),sh=ss.getSheetByName('Compras'),log=ss.getSheetByName('Envios compras');if(!sh||!log||sh.getLastRow()!==CATALOG.length+1||JSON.stringify(sh.getRange(1,1,1,HEADERS.length).getValues()[0])!==JSON.stringify(HEADERS)||JSON.stringify(log.getRange(1,1,1,LOG_HEADERS.length).getValues()[0])!==JSON.stringify(LOG_HEADERS))throw Error('Estrutura da planilha diferente da esperada. Avise o organizador.');const rows=checklistRows_(sh,CATALOG.length,14),lookup=new Map(CATALOG.map(x=>[x.id,x])),map=new Map();rows.forEach((row,i)=>{const x=lookup.get(row[0]);if(!x||map.has(x.id)||row[1]!==x.category||row[2]!==x.name||row.slice(3,11).some(v=>v!==''&&typeof v!=='boolean'))throw Error('Dados da planilha inválidos. Avise o organizador.');map.set(x.id,i);});const extra=ss.getSheetByName('Itens adicionais');if(!extra||JSON.stringify(extra.getRange(1,1,1,EXTRA_HEADERS.length).getValues()[0])!==JSON.stringify(EXTRA_HEADERS)||extra.getLastRow()<2||extra.getLastRow()>201)throw Error('Estrutura da aba Itens adicionais inválida.');const extras=checklistRows_(extra,extra.getLastRow()-1,11);extras.forEach((row,i)=>{if(!/^extra-(?:games|[a-f0-9-]{36})$/.test(row[0])||map.has(row[0])||!EXTRA_TYPES.includes(row[1])||!validName_(row[2])||row.slice(3,11).some(v=>v!==''&&typeof v!=='boolean'))throw Error('Dados da aba Itens adicionais inválidos.');map.set(row[0],rows.length+i);});if(!extras.some(row=>row[0]==='extra-games'&&row[1]==='Deixa que eu levo'&&row[2]==='Jogos de tabuleiro'))throw Error('Dados da aba Itens adicionais inválidos.');return {sh,log,extra,rows:rows.concat(extras),map};}
 function cleanName_(name){return typeof name==='string'?name.trim().replace(/\s+/g,' '):'';}
 function validName_(name){return typeof name==='string'&&name.length>=2&&name.length<=90&&!/^[=+@-]/.test(name)&&!/[\x00-\x1f\x7f]/.test(name)&&cleanName_(name)===name;}
@@ -65,7 +131,10 @@ function checklistState_(rows,index){
   }
   return {ok:true,contributed,votes,extras:rows.slice(CATALOG.length).map(r=>({id:r[0],type:r[1],name:r[2]}))};
 }
-function state_(rows,index,financeMember,coreOnly=false){return {...checklistState_(rows,index),...mapState_(index,rows),...(coreOnly?{}:expensesPayload_(index,financeMember))};}
+function state_(rows,index,financeMember,coreOnly=false){
+  const id=groupAccess_();replicaPut_(id,'core',rows);
+  return {...checklistState_(rows,index),...readMap_(id,index,rows),...(coreOnly?{}:expensesPayload_(index,financeMember))};
+}
 function withLock_(task){let lock;try{lock=LockService.getScriptLock();lock.waitLock(15000);return task();}catch(e){console.error(String(e));const msg=String(e.message||'');return {ok:false,error:['Voto alterado em outro dispositivo. Atualize e revise suas escolhas.','Integração ainda não configurada pelo organizador.','Código do grupo incorreto.','Participante inválido.','Estrutura da planilha diferente da esperada. Avise o organizador.','Dados da planilha inválidos. Avise o organizador.','Envio inválido.','Este identificador de envio já foi usado.','Estrutura da aba Itens adicionais inválida.','Dados da aba Itens adicionais inválidos.','Estrutura das quantidades inválida. Avise o organizador.','Nome inválido: use de 2 a 90 caracteres.','Este item já está na lista original.','Limite de itens adicionais atingido.','Estrutura da aba Sugestões roteiro inválida.','Pesquisa expirada. Pesquise novamente.','Pesquisa inválida.','Ative o Google Places nas propriedades do Apps Script.','Coordenadas do local indisponíveis. Escolha outro resultado.','Google Places indisponível. Confira a chave, a API e o faturamento.','Estrutura da aba Sugestões mapa inválida.','Dados da sugestão inválidos.','Não é possível avaliar sua própria sugestão.','Sugestão não encontrada.','Limite de sugestões atingido.','Este local está fora da região do mapa.','Pesquisa não configurada.','Pesquisa indisponível.','Apps Script sem autorização para acessar APIs externas. Avise o organizador.','Limite de chamadas externas do Apps Script atingido.','Falha de conexão com o Geoapify. Tente novamente.','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 401).','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 403).','Limite de pesquisas do Geoapify atingido (HTTP 429).','Geoapify rejeitou os parâmetros da pesquisa (HTTP 400).','Resposta inválida do Geoapify.','Aguarde alguns segundos antes de pesquisar novamente.','Estrutura da aba Despesas inválida.','Dados da aba Despesas inválidos.','Dados da despesa inválidos.','Limite de despesas atingido.','Estrutura da aba Acertos despesas inválida.','Dados da aba Acertos despesas inválidos.','Dados do acerto inválidos.','Limite de acertos atingido.','Despesa não encontrada.','Somente o pagador pode editar a despesa.','Somente o pagador pode excluir a despesa.','Despesa alterada por outro envio. Atualize e tente novamente.','Valor do acerto excede a dívida disponível.','Estrutura da aba Membros despesas inválida.','Dados da aba Membros despesas inválidos.','Nome de membro inválido.','Já existe um membro com esse nome.','Limite de membros adicionais atingido.','Data financeira inválida.','Estrutura da aba Datas acertos inválida.','Dados da aba Datas acertos inválidos.','Acerto não encontrado.','Somente pagador ou recebedor pode editar a data.','Acerto alterado por outro envio. Atualize e tente novamente.','Limite de alterações de data atingido.'].includes(msg)||/^Geoapify indisponível \(HTTP [1-5]\d{2}\)\.$/.test(msg)?msg:'Não foi possível confirmar a operação. Tente novamente.'};}finally{if(lock&&lock.hasLock())lock.releaseLock();}}
 function syncFingerprint(value){
   const str=JSON.stringify(value);let a=2166136261,b=5381;
@@ -88,15 +157,18 @@ function shoppingLoad(member,code,sync){
     const a=readAuth_(member,code);
     if(sync&&sync.version===1){
       const scope=sync.scope;
-      if(scope==='coreFull')return {ok:true,checklistJson:JSON.stringify(checklistState_(sheets_(a.id).rows,a.index))};
-      if(scope==='finance')return syncResponse_({ok:true,...financePayloadFor_(a.id),financeMember:a.member},scope,sync.known);
-      if(scope==='map')return syncResponse_({ok:true,...mapState_(a.index)},scope,sync.known);
-      if(scope==='core')return syncResponse_(state_(sheets_(a.id).rows,a.index,a.member,true),scope,sync.known);
+      if(scope==='coreFull')return {ok:true,checklistJson:JSON.stringify(checklistState_(readCoreRows_(a.id),a.index))};
+      if(scope==='finance')return syncResponse_({ok:true,...readFinance_(a.id),financeMember:a.member},scope,sync.known);
+      if(scope==='map')return syncResponse_({ok:true,...readMap_(a.id,a.index)},scope,sync.known);
+      if(scope==='core'){const rows=readCoreRows_(a.id);return syncResponse_({...checklistState_(rows,a.index),...readMap_(a.id,a.index,rows)},scope,sync.known);}
     }
-    return state_(sheets_(a.id).rows,a.index,a.member);
+    const rows=readCoreRows_(a.id);
+    let finance;
+    try{finance={...readFinance_(a.id),financeMember:a.member};}catch(e){finance={expensesReady:false,expensesVersion:2,financeMember:a.member};}
+    return {...checklistState_(rows,a.index),...readMap_(a.id,a.index,rows),...finance};
   });
 }
-function shoppingSave(member,code,submissionId,changes,expectedVotes){return withLock_(()=>{
+function shoppingSave(member,code,submissionId,changes,expectedVotes){return withReplicaMutation_(["core"],()=>{
   const a=auth_(member,code);
   if(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId)||!changes||typeof changes!=='object'||Array.isArray(changes))throw Error('Envio inválido.');
   const s=sheets_(a.id),pairs=Object.entries(changes).sort((a,b)=>a[0].localeCompare(b[0]));
@@ -125,7 +197,7 @@ function shoppingSave(member,code,submissionId,changes,expectedVotes){return wit
   }
   writeVotes_(s,a.index,touched);s.log.appendRow([new Date(),submissionId,member,pairs.length,payload]);SpreadsheetApp.flush();return state_(s.rows,a.index);
 });}
-function shoppingAdd(member,code,submissionId,itemType,name,quantity){return withLock_(()=>{
+function shoppingAdd(member,code,submissionId,itemType,name,quantity){return withReplicaMutation_(["core"],()=>{
   const a=auth_(member,code),bring=itemType==='Deixa que eu levo';
   if(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId)||!EXTRA_TYPES.includes(itemType)||quantity!=null&&(!bring||!validBringQty_(quantity)))throw Error('Envio inválido.');
   name=cleanName_(name);if(!validName_(name))throw Error('Nome inválido: use de 2 a 90 caracteres.');
@@ -161,7 +233,7 @@ function placesCall_(url,options){const res=UrlFetchApp.fetch(url,{...options,mu
 function placeTicket_(member,placeId,query,expires){const secret=PropertiesService.getScriptProperties().getProperty('GROUP_CODE')+'|'+placesKey_();return expires+'.'+Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature(JSON.stringify([member,placeId,query,expires]),secret));}
 function validPlaceId_(id){return typeof id==='string'&&/^[A-Za-z0-9_-]{1,300}$/.test(id);}
 function shoppingPlaceSearch(member,code,query){try{const a=auth_(member,code),key=placesKey_();query=placeQuery_(query);const cache=CacheService.getScriptCache(),rate='places-rate-'+a.index;if(cache.get(rate))return {ok:false,error:'Aguarde alguns segundos antes de pesquisar novamente.'};cache.put(rate,'1',5);const result=placesCall_('https://places.googleapis.com/v1/places:searchText',{method:'post',contentType:'application/json',headers:{'X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.photos,places.attributions'},payload:JSON.stringify({textQuery:query,languageCode:'pt-BR',regionCode:'BR',pageSize:5,locationBias:{circle:{center:{latitude:-22.88,longitude:-42.02},radius:50000}}})});const expires=Date.now()+15*60*1000;const places=(result.places||[]).filter(p=>validPlaceId_(p.id)).slice(0,5).map(p=>{const photo=p.photos?.[0];let image='';if(photo&&/^places\/[A-Za-z0-9_-]+\/photos\/[A-Za-z0-9_-]+$/.test(photo.name)){try{const m=placesCall_('https://places.googleapis.com/v1/'+photo.name+'/media?maxWidthPx=240&skipHttpRedirect=true',{headers:{'X-Goog-Api-Key':key}});if(/^https:\/\/[^/]+\.googleusercontent\.com\//.test(m.photoUri||''))image=m.photoUri;}catch(e){}}return {id:p.id,title:p.displayName?.text||'Local',address:p.formattedAddress||'',image,authors:photo?.authorAttributions||[],attributions:p.attributions||[],ticket:placeTicket_(member,p.id,query,expires)};});return {ok:true,places,query};}catch(e){return {ok:false,error:['Ative o Google Places nas propriedades do Apps Script.','Pesquisa inválida.','Google Places indisponível. Confira a chave, a API e o faturamento.','Código do grupo incorreto.','Participante inválido.'].includes(e.message)?e.message:'Não foi possível pesquisar locais.'};}}
-function shoppingPlaceSubmit(member,code,submissionId,placeId,query,ticket){return withLock_(()=>{const a=auth_(member,code),s=sheets_(a.id);query=placeQuery_(query);if(!validPlaceId_(placeId)||!/^[a-f0-9-]{36}$/i.test(submissionId)||typeof ticket!=='string')throw Error('Envio inválido.');const sh=routeSheet_(true),n=sh.getLastRow();if(n>1){const found=sh.getRange(2,2,n-1,1).createTextFinder(submissionId).matchEntireCell(true).findNext();if(found){const prev=sh.getRange(found.getRow(),3,1,3).getValues()[0];if(prev[0]!==member||prev[1]!==placeId||prev[2]!==query)throw Error('Este identificador de envio já foi usado.');return state_(s.rows,a.index);}}const expires=Number(ticket.split('.')[0]);if(!Number.isFinite(expires)||expires<Date.now()||expires>Date.now()+16*60*1000||ticket!==placeTicket_(member,placeId,query,expires))throw Error('Pesquisa expirada. Pesquise novamente.');ensureRouteCleanup_();const coords=routeCoordinates_(placeId);sh.appendRow([new Date(),submissionId,member,placeId,query,'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query)+'&query_place_id='+encodeURIComponent(placeId),...coords]);SpreadsheetApp.flush();return state_(s.rows,a.index);});}
+function shoppingPlaceSubmit(member,code,submissionId,placeId,query,ticket){return withReplicaMutation_(["map"],()=>{const a=auth_(member,code),s=sheets_(a.id);query=placeQuery_(query);if(!validPlaceId_(placeId)||!/^[a-f0-9-]{36}$/i.test(submissionId)||typeof ticket!=='string')throw Error('Envio inválido.');const sh=routeSheet_(true),n=sh.getLastRow();if(n>1){const found=sh.getRange(2,2,n-1,1).createTextFinder(submissionId).matchEntireCell(true).findNext();if(found){const prev=sh.getRange(found.getRow(),3,1,3).getValues()[0];if(prev[0]!==member||prev[1]!==placeId||prev[2]!==query)throw Error('Este identificador de envio já foi usado.');return state_(s.rows,a.index);}}const expires=Number(ticket.split('.')[0]);if(!Number.isFinite(expires)||expires<Date.now()||expires>Date.now()+16*60*1000||ticket!==placeTicket_(member,placeId,query,expires))throw Error('Pesquisa expirada. Pesquise novamente.');ensureRouteCleanup_();const coords=routeCoordinates_(placeId);sh.appendRow([new Date(),submissionId,member,placeId,query,'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(query)+'&query_place_id='+encodeURIComponent(placeId),...coords]);SpreadsheetApp.flush();return state_(s.rows,a.index);});}
 
 const MAP_ICONS=["praia","trilha","mirante","por-do-sol","marina","mergulho","gruta","rest-mar","rest-italiana","rest-japonesa","rest-carnes","rest-mediterranea","rest-pizza","rest-brasileira","rest-burger","rest-contemporanea","mercearia","bar"];
 const MAP_HEADERS=['ID da sugestão','Data/hora','Participante','Local','Endereço / referência','Ícone','Latitude','Longitude','Fonte',...PEOPLE];
@@ -169,13 +241,24 @@ function mapSheet_(create){const ss=SpreadsheetApp.openById(PropertiesService.ge
 function mapRows_(sh){return sh&&sh.getLastRow()>1?sh.getRange(2,1,sh.getLastRow()-1,MAP_HEADERS.length).getValues():[];}
 function objectiveRanking_(purchaseRows,mapRows,legacyAuthors){const cats=new Set(CATALOG.filter(x=>!BASE_BRING.has(x.id)).map(x=>x.category)),baseIds=new Set(CATALOG.filter(x=>!BASE_BRING.has(x.id)).map(x=>x.id));return PEOPLE.map((person,i)=>{const answered=new Set(purchaseRows.filter(r=>baseIds.has(r[0])&&typeof r[3+i]==='boolean').map(r=>r[1]));const shopping=[...cats].every(cat=>answered.has(cat));const bringing=purchaseRows.some(r=>(BASE_BRING.has(r[0])||r[1]==='Deixa que eu levo')&&r[3+i]===true);const route=mapRows.some(r=>r[2]===person)||legacyAuthors.has(person);const others=mapRows.filter(r=>r[2]!==person);const review=others.length>0&&others.every(r=>typeof r[9+i]==='boolean');return {person,score:Number(shopping)+Number(bringing)+Number(route)+Number(review)};});}
 function rankingPayload_(purchaseRows,mapRows,legacyAuthors){try{const rows=purchaseRows||sheets_(PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID')).rows;return {ranking:objectiveRanking_(rows,mapRows,legacyAuthors),rankingReady:true};}catch(e){console.error('Ranking indisponível.');return {rankingReady:false};}}
-function mapState_(index,purchaseRows){const member=PEOPLE[index],rows=mapRows_(mapSheet_(false));const suggestions=rows.map(r=>({id:r[0],author:r[2],name:r[3],address:r[4],icon:r[5],lat:r[6],lon:r[7],source:r[8],own:index>=0&&typeof r[9+index]==='boolean'?r[9+index]:null}));const legacy=routeSheet_(false),legacyAuthors=new Set(legacy&&legacy.getLastRow()>1?legacy.getRange(2,3,legacy.getLastRow()-1,1).getValues().map(r=>r[0]):[]);return {routeSuggested:suggestions.some(s=>s.author===member)||legacyAuthors.has(member),routeSearchReady:index>=0&&!!PropertiesService.getScriptProperties().getProperty('GEOAPIFY_API_KEY'),mapSuggestions:suggestions,mapReviewReady:true,mapBarReady:true,...rankingPayload_(purchaseRows,rows,legacyAuthors)};}
+function mapSource_(){
+  const rows=mapRows_(mapSheet_(false)),legacy=routeSheet_(false);
+  const legacyAuthors=legacy&&legacy.getLastRow()>1?legacy.getRange(2,3,legacy.getLastRow()-1,1).getValues().map(r=>r[0]):[];
+  return {rows,legacyAuthors,searchReady:!!PropertiesService.getScriptProperties().getProperty('GEOAPIFY_API_KEY')};
+}
+function mapFromSource_(index,raw,purchaseRows,allowFreshRanking=true){
+  const member=PEOPLE[index],rows=raw.rows,legacyAuthors=new Set(raw.legacyAuthors);
+  const suggestions=rows.map(r=>({id:r[0],author:r[2],name:r[3],address:r[4],icon:r[5],lat:r[6],lon:r[7],source:r[8],own:index>=0&&typeof r[9+index]==='boolean'?r[9+index]:null}));
+  const ranking=purchaseRows||allowFreshRanking?rankingPayload_(purchaseRows,rows,legacyAuthors):{rankingReady:false};
+  return {routeSuggested:suggestions.some(s=>s.author===member)||legacyAuthors.has(member),routeSearchReady:index>=0&&raw.searchReady,mapSuggestions:suggestions,mapReviewReady:true,mapBarReady:true,...ranking};
+}
+function mapState_(index,purchaseRows){const id=groupAccess_(),raw=mapSource_();replicaPut_(id,'map',raw);let rows=purchaseRows;if(!rows){try{rows=readCoreRows_(id);}catch(e){console.warn('Ranking indisponível.');}}return mapFromSource_(index,raw,rows,false);}
 function mapText_(v,max,required){v=cleanName_(v);if((required&&v.length<2)||v.length>max||/^[=+@-]/.test(v)||/[\x00-\x1f\x7f]/.test(v))throw Error('Dados da sugestão inválidos.');return v;}
 function mapDistance_(lat,lon){const rad=x=>x*Math.PI/180;const dlat=rad(lat+22.88),dlon=rad(lon+42.02),a=Math.sin(dlat/2)**2+Math.cos(rad(-22.88))*Math.cos(rad(lat))*Math.sin(dlon/2)**2;return 6371*2*Math.asin(Math.sqrt(Math.min(1,a)));}
 function mapPlace_(p){if(!p||typeof p!=='object'||!MAP_ICONS.includes(p.icon)||typeof p.lat!=='number'||typeof p.lon!=='number'||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90||Math.abs(p.lon)>180)throw Error('Dados da sugestão inválidos.');if(mapDistance_(p.lat,p.lon)>50)throw Error('Este local está fora da região do mapa.');return {name:mapText_(p.name,120,true),address:mapText_(p.address,240,false),icon:p.icon,lat:p.lat,lon:p.lon,source:p.source==='Geoapify'?'Geoapify / OpenStreetMap':'Marcação do participante'};}
-function shoppingMapRefresh(member,code){return withLock_(()=>{const a=readAuth_(member,code);return {ok:true,...mapState_(a.index)};});}
-function shoppingMapSuggest(member,code,submissionId,place){return withLock_(()=>{const a=auth_(member,code);if(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId))throw Error('Envio inválido.');const p=mapPlace_(place),sh=mapSheet_(true),rows=mapRows_(sh),prev=rows.find(r=>r[0]===submissionId);if(prev){if(prev[2]!==member||JSON.stringify(prev.slice(3,9))!==JSON.stringify([p.name,p.address,p.icon,p.lat,p.lon,p.source]))throw Error('Este identificador de envio já foi usado.');return {ok:true,...mapState_(a.index)};}if(rows.length>=500)throw Error('Limite de sugestões atingido.');sh.appendRow([submissionId,new Date(),member,p.name,p.address,p.icon,p.lat,p.lon,p.source,...Array(8).fill('')]);SpreadsheetApp.flush();return {ok:true,...mapState_(a.index)};});}
-function shoppingMapReview(member,code,suggestionId,vote,submissionId){return withLock_(()=>{const a=auth_(member,code);if(typeof suggestionId!=='string'||typeof vote!=='boolean'||submissionId!==undefined&&(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId)))throw Error('Envio inválido.');const sh=mapSheet_(false),rows=mapRows_(sh),i=rows.findIndex(r=>r[0]===suggestionId);if(i<0)throw Error('Sugestão não encontrada.');if(rows[i][2]===member)throw Error('Não é possível avaliar sua própria sugestão.');const log=submissionId?SpreadsheetApp.openById(a.id).getSheetByName('Envios compras'):null,payload=JSON.stringify({mapReview:suggestionId,vote});if(submissionId&&!log)throw Error('Estrutura da planilha diferente da esperada. Avise o organizador.');if(log&&previous_({log},submissionId,member,payload))return {ok:true,...mapState_(a.index)};sh.getRange(i+2,10+a.index).setValue(vote);SpreadsheetApp.flush();if(log){log.appendRow([new Date(),submissionId,member,1,payload]);SpreadsheetApp.flush();}return {ok:true,...mapState_(a.index)};});}
+function shoppingMapRefresh(member,code){return withLock_(()=>{const a=readAuth_(member,code);return {ok:true,...readMap_(a.id,a.index)};});}
+function shoppingMapSuggest(member,code,submissionId,place){return withReplicaMutation_(["map"],()=>{const a=auth_(member,code);if(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId))throw Error('Envio inválido.');const p=mapPlace_(place),sh=mapSheet_(true),rows=mapRows_(sh),prev=rows.find(r=>r[0]===submissionId);if(prev){if(prev[2]!==member||JSON.stringify(prev.slice(3,9))!==JSON.stringify([p.name,p.address,p.icon,p.lat,p.lon,p.source]))throw Error('Este identificador de envio já foi usado.');return {ok:true,...mapState_(a.index)};}if(rows.length>=500)throw Error('Limite de sugestões atingido.');sh.appendRow([submissionId,new Date(),member,p.name,p.address,p.icon,p.lat,p.lon,p.source,...Array(8).fill('')]);SpreadsheetApp.flush();return {ok:true,...mapState_(a.index)};});}
+function shoppingMapReview(member,code,suggestionId,vote,submissionId){return withReplicaMutation_(["map"],()=>{const a=auth_(member,code);if(typeof suggestionId!=='string'||typeof vote!=='boolean'||submissionId!==undefined&&(typeof submissionId!=='string'||!/^[a-f0-9-]{36}$/i.test(submissionId)))throw Error('Envio inválido.');const sh=mapSheet_(false),rows=mapRows_(sh),i=rows.findIndex(r=>r[0]===suggestionId);if(i<0)throw Error('Sugestão não encontrada.');if(rows[i][2]===member)throw Error('Não é possível avaliar sua própria sugestão.');const log=submissionId?SpreadsheetApp.openById(a.id).getSheetByName('Envios compras'):null,payload=JSON.stringify({mapReview:suggestionId,vote});if(submissionId&&!log)throw Error('Estrutura da planilha diferente da esperada. Avise o organizador.');if(log&&previous_({log},submissionId,member,payload))return {ok:true,...mapState_(a.index)};sh.getRange(i+2,10+a.index).setValue(vote);SpreadsheetApp.flush();if(log){log.appendRow([new Date(),submissionId,member,1,payload]);SpreadsheetApp.flush();}return {ok:true,...mapState_(a.index)};});}
 function geoSearch_(query){const key=(PropertiesService.getScriptProperties().getProperty('GEOAPIFY_API_KEY')||'').trim();if(!key)throw Error('Pesquisa não configurada.');const params={text:query,filter:'countrycode:br|circle:-42.02,-22.88,50000',bias:'proximity:-42.02,-22.88',lang:'pt',limit:'5',format:'json',apiKey:key};const url='https://api.geoapify.com/v1/geocode/search?'+Object.entries(params).map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');let res;try{res=UrlFetchApp.fetch(url,{muteHttpExceptions:true,escaping:false});}catch(e){const msg=String(e&&e.message||'');if(/permission|authoriz|scope|permiss|autoriza|external_request/i.test(msg))throw Error('Apps Script sem autorização para acessar APIs externas. Avise o organizador.');if(/quota|too many|limit|cota|limite/i.test(msg))throw Error('Limite de chamadas externas do Apps Script atingido.');throw Error('Falha de conexão com o Geoapify. Tente novamente.');}const status=res.getResponseCode();if(status===401||status===403)throw Error('Geoapify rejeitou a chave ou suas restrições de acesso (HTTP '+status+').');if(status===429)throw Error('Limite de pesquisas do Geoapify atingido (HTTP 429).');if(status===400)throw Error('Geoapify rejeitou os parâmetros da pesquisa (HTTP 400).');if(status!==200)throw Error('Geoapify indisponível (HTTP '+status+').');let raw;try{raw=JSON.parse(res.getContentText());}catch(e){throw Error('Resposta inválida do Geoapify.');}if(!Array.isArray(raw.results))throw Error('Resposta inválida do Geoapify.');return raw.results.filter(p=>p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)&&mapDistance_(p.lat,p.lon)<=50).slice(0,5).map(p=>({id:String(p.place_id||p.lat+','+p.lon),name:String(p.name||p.address_line1||query).slice(0,120),address:String(p.formatted||p.address_line2||'').slice(0,240),lat:p.lat,lon:p.lon,category:String(p.category||p.result_type||'')}));}
 function shoppingMapSearch(member,code,query){return withLock_(()=>{const a=auth_(member,code);query=mapText_(query,120,true);const cache=CacheService.getScriptCache(),rate='geo-rate-'+a.index;if(cache.get(rate))throw Error('Aguarde alguns segundos antes de pesquisar novamente.');cache.put(rate,'1',3);return {ok:true,places:geoSearch_(query)};});}
 // Execute apenas no editor do Apps Script, como proprietário; não grava dados nem exibe a chave.
@@ -285,9 +368,9 @@ function financeAuth_(member,code){
   return {id,index:-1,member:name};
 }
 // Consulta pública dos nomes dos perfis adicionais; nenhum dado financeiro nesta resposta.
-function shoppingExpenseProfiles(code){return withLock_(()=>{const id=groupAccess_();return {ok:true,profiles:financeRoster_(id).extra.map(x=>x.name)};});}
+function shoppingExpenseProfiles(code){return withLock_(()=>{const id=groupAccess_();return {ok:true,profiles:readRoster_(id).extra.map(x=>x.name)};});}
 function shoppingExpenseMemberAdd(member,code,submissionId,rawName){
-  return withLock_(()=>{
+  return withReplicaMutation_(["profiles","finance"],()=>{
     const auth=financeAuth_(member,code);member=auth.member;
     if(!financeId_(submissionId))throw Error('Envio inválido.');
     const name=financeMemberName_(rawName),sh=financeMemberSheet_(auth.id,true),extra=financeMemberRows_(sh),roster={members:PEOPLE.concat(extra.map(x=>x.name)),extra};
@@ -414,11 +497,11 @@ function financePayloadFor_(id,roster=financeRoster_(id)){
 function expensesPayload_(index,financeMember){
   const member=financeMember||PEOPLE[index];
   if(!member)return {expensesReady:false,expensesVersion:2};
-  try{const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');return {...financePayloadFor_(id),financeMember:member};}
+  try{const id=PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');return {...readFinance_(id),financeMember:member};}
   catch(e){console.error('Despesas indisponíveis.');return {expensesReady:false,expensesVersion:2,financeMember:member};}
 }
 function shoppingExpenseAdd(member,code,submissionId,input){
-  return withLock_(()=>{
+  return withReplicaMutation_(["finance"],()=>{
     const auth=financeAuth_(member,code),roster=financeRoster_(auth.id);member=auth.member;if(!financeId_(submissionId))throw Error('Envio inválido.');
     const data=expenseData_(input,roster.members),ref=input.editId||'',requested=input.date===undefined?null:financeDate_(input.date);
     if(ref&&(!financeId_(ref)||!financeId_(input.expectedRevision)))throw Error('Dados da despesa inválidos.');
@@ -440,7 +523,7 @@ function shoppingExpenseAdd(member,code,submissionId,input){
 }
 // Registra uma exclusão lógica e imutável; pagamentos anteriores continuam no histórico.
 function shoppingExpenseDelete(member,code,submissionId,input){
-  return withLock_(()=>{
+  return withReplicaMutation_(["finance"],()=>{
     const auth=financeAuth_(member,code),roster=financeRoster_(auth.id);member=auth.member;
     if(!financeId_(submissionId)||!input||!financeId_(input.expenseId)||!financeId_(input.expectedRevision))throw Error('Envio inválido.');
     const events=expenseRows_(expenseSheet_(auth.id,false),roster.members),payments=settlementRows_(settlementSheet_(auth.id,false),roster.members),dateEvents=settlementDateRows_(settlementDateSheet_(auth.id,false),payments,roster.members);
@@ -462,7 +545,7 @@ function shoppingExpenseDelete(member,code,submissionId,input){
   });
 }
 function shoppingExpenseSettle(member,code,submissionId,input){
-  return withLock_(()=>{
+  return withReplicaMutation_(["finance"],()=>{
     const auth=financeAuth_(member,code),roster=financeRoster_(auth.id);member=auth.member;if(!financeId_(submissionId))throw Error('Envio inválido.');
     const data=paymentData_(member,input,roster.members),requested=input.date===undefined?null:financeDate_(input.date),events=expenseRows_(expenseSheet_(auth.id,false),roster.members),sh=settlementSheet_(auth.id,true),payments=settlementRows_(sh,roster.members),dateEvents=settlementDateRows_(settlementDateSheet_(auth.id,false),payments,roster.members),old=payments.find(p=>p.id===submissionId);
     if(old){if(old.author!==member||JSON.stringify(paymentData_(member,old,roster.members))!==JSON.stringify(data)||requested!==null&&old.date!==requested)throw Error('Este identificador de envio já foi usado.');return {ok:true,...expensePayloadV2_(events,payments,roster,dateEvents)};}
@@ -475,7 +558,7 @@ function shoppingExpenseSettle(member,code,submissionId,input){
   });
 }
 function shoppingExpensePaymentDate(member,code,submissionId,input){
-  return withLock_(()=>{
+  return withReplicaMutation_(["finance"],()=>{
     const auth=financeAuth_(member,code),roster=financeRoster_(auth.id);member=auth.member;
     if(!financeId_(submissionId)||!input||!financeId_(input.paymentId)||!financeId_(input.expectedRevision))throw Error('Envio inválido.');
     const date=financeDate_(input.date),events=expenseRows_(expenseSheet_(auth.id,false),roster.members),payments=settlementRows_(settlementSheet_(auth.id,false),roster.members),sh=settlementDateSheet_(auth.id,true),dateEvents=settlementDateRows_(sh,payments,roster.members),old=dateEvents.find(x=>x.id===submissionId);
