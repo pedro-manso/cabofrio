@@ -380,12 +380,64 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshVis
 window.addEventListener('online',()=>{cancelFinanceRetry();if(member&&(!confirmed||bringPanel.open||panel.open)&&!syncAuthFailed)queueGoals(loginGeneration,0,true);if(reviewPanel.open)scheduleReviewRefresh();else refreshVisible();});
 setInterval(()=>{if(financeRequested&&!document.hidden)flushFinanceRequest();},1000);
 function bringCurrent(id){return Object.hasOwn(bringDraft,id)?bringDraft[id]:votes[id]?.own??null;}
-function updateBringControls(){const n=Object.keys(bringDraft).length;$('bringDraftCount').textContent=n?n+' alteração(ões) a confirmar.':'Nenhuma alteração pendente.';bringSubmit.disabled=!canWrite()||!configured||!confirmed||busy||!n;bringSubmit.textContent=busy?'Aguarde…':'Confirmar o que vou levar';bringList.querySelectorAll('button').forEach(b=>{b.disabled=(busy&&!readSyncActive)||!canWrite()||configured&&!confirmed||b.dataset.itemId?.startsWith('extra-')&&!extraReady;});updateExtraControls();}
+function updateBringControls(){const n=Object.keys(bringDraft).length;$('bringDraftCount').textContent=n?n+' alteração(ões) a confirmar.':'Nenhuma alteração pendente.';bringSubmit.disabled=!canWrite()||!configured||!confirmed||busy||!n;bringSubmit.textContent=busy?'Aguarde…':'Confirmar o que vou levar';bringList.querySelectorAll('button').forEach(b=>{b.disabled=(busy&&!readSyncActive)||!canWrite()||configured&&!confirmed||b.dataset.itemId?.startsWith('extra-')&&!extraReady;});updateExtraControls();updateBringExport();}
 function confirmedCarriers(v,who){if(!v||!Array.isArray(v.carriers)||v.carriers.length!==v.yes||new Set(v.carriers).size!==v.carriers.length||v.carriers.some(n=>!people.includes(n))||v.carriers.includes(who)!==(v.own===true))return null;return v.carriers;}
+function bringExportReport(items,data,who){
+  const rows=[];
+  const clean=value=>String(value).replace(/\s+/g,' ').trim();
+  for(const item of items){
+    const vote=data[item.id];
+    if(!vote||!Number.isInteger(vote.yes)||vote.yes<0)return null;
+    const names=confirmedCarriers(vote,who);
+    // Não exportar uma lista incompleta como se os compromissos fossem inexistentes.
+    if(!names&&vote.yes!==0)return null;
+    rows.push({name:clean(item.name),names:names||[]});
+  }
+  const assigned=rows.filter(row=>row.names.length).sort((a,b)=>b.names.length-a.names.length);
+  const unassigned=rows.filter(row=>!row.names.length);
+  return [
+    '*🎒 EU LEVO! — Entre Lagos*',
+    '*✅ Itens que alguém está levando*',
+    assigned.length?assigned.map(row=>'• *'+row.name+'*\n> Pessoal levando: '+row.names.map(clean).join(', ')).join('\n\n'):'• Nenhum item confirmado.',
+    '*⚠️ Ninguém está levando:*',
+    unassigned.length?unassigned.map(row=>'• '+row.name).join('\n'):'• Todos os itens têm responsáveis!'
+  ].join('\n\n');
+}
+function currentBringExport(){return confirmed&&extraReady?bringExportReport(allBring(),votes,member):null;}
+function setBringExportStatus(message){const status=$('bringExportStatus');if(status){status.textContent=message;status.hidden=!message;}}
+function updateBringExport(){
+  const button=$('bringExport');if(!button)return;
+  const report=currentBringExport(),available=report!==null;
+  button.disabled=!available;
+  button.title=available?'Exportar lista de itens':'Aguardando confirmação de todos os itens e responsáveis.';
+  const modal=$('bringExportDialog');if(!modal.open)return;
+  const area=$('bringExportText'),value=report||'';
+  if(area.value!==value){area.value=value;setBringExportStatus('');}
+  $('bringExportCopy').disabled=!available;
+  if(!available)setBringExportStatus('Aguarde a sincronização da lista completa.');
+}
+function openBringExport(){
+  const modal=$('bringExportDialog');if(!modal||currentBringExport()===null)return;
+  setBringExportStatus('');
+  if(!modal.open)modal.showModal();
+  updateBringExport();
+  $('bringExportTitle').focus({preventScroll:true});
+}
+async function copyBringExport(){
+  const area=$('bringExportText');
+  if(!area?.value||currentBringExport()===null)return;
+  try{await navigator.clipboard.writeText(area.value);setBringExportStatus('Texto copiado! Pronto para enviar no WhatsApp.');}
+  catch{
+    area.focus();area.select();
+    try{setBringExportStatus(document.execCommand('copy')?'Texto copiado! Pronto para enviar no WhatsApp.':'Copie o texto selecionado.');}
+    catch{setBringExportStatus('Copie o texto selecionado.');}
+  }
+}
 function bringDetail(v){const detail=node('div',undefined,'bring-detail');if(!confirmed&&!cachedGoals){detail.textContent='Aguardando confirmação da planilha.';return detail;}const names=confirmedCarriers(v,member);if(names&&names.length){detail.classList.add('bring-carriers');detail.setAttribute('aria-label','Confirmado por '+names.join(', '));for(const name of names)detail.append(node('span',name,'bring-person-badge'));}else if(v.yes===0){detail.textContent='Ninguém confirmou ainda';}else{detail.textContent=v.yes+' '+(v.yes===1?'pessoa confirmou':'pessoas confirmaram')+' · nomes após atualizar a integração';}return detail;}
 function renderBring(){bringList.replaceChildren();for(const item of allBring()){const row=node('div',undefined,'shopping-item'),info=node('div'),name=node('div',item.name,'shopping-item-name'),v=votes[item.id]||{yes:0},detail=bringDetail(v);info.append(name,detail);const btn=node('button',bringCurrent(item.id)===true?'✓ Eu levo':'Eu levo','shopping-choice');btn.type='button';btn.dataset.itemId=item.id;btn.dataset.vote='yes';btn.setAttribute('aria-pressed',String(bringCurrent(item.id)===true));btn.onclick=()=>{if(!canWrite()||busy||configured&&!confirmed||item.id.startsWith('extra-')&&!extraReady)return;const old=votes[item.id]?.own??null,now=bringCurrent(item.id)===true;if(!now){if(old===true)delete bringDraft[item.id];else bringDraft[item.id]=true;}else{if(old===true)bringDraft[item.id]=false;else delete bringDraft[item.id];}bringSaveId='';btn.textContent=bringCurrent(item.id)===true?'✓ Eu levo':'Eu levo';btn.setAttribute('aria-pressed',String(bringCurrent(item.id)===true));updateBringControls();};row.append(info,btn);bringList.append(row);}updateBringControls();}
 function openBring(){if(!member){bringAfterIdentity=true;identify();return;}if(!bringPanel.open){openContentModal(bringPanel);bringLaunch.setAttribute('aria-expanded','true');}if(!confirmed||Date.now()-(syncTimes.get('core')||0)>15000)queueGoals(loginGeneration,0,true);}
-bringLaunch.onclick=openBring;$('bringClose').onclick=()=>bringPanel.close();bringPanel.addEventListener('close',()=>bringLaunch.setAttribute('aria-expanded','false'));$('bringChange').onclick=()=>identify();
+bringLaunch.onclick=openBring;$('bringClose').onclick=()=>bringPanel.close();bringPanel.addEventListener('close',()=>{bringLaunch.setAttribute('aria-expanded','false');const modal=$('bringExportDialog');if(modal?.open)modal.close();});$('bringChange').onclick=()=>identify();
+if($('bringExport')){$('bringExport').onclick=openBringExport;$('bringExportClose').onclick=()=>$('bringExportDialog').close();$('bringExportCopy').onclick=copyBringExport;}
 async function saveBring(){if(!canWrite()||!confirmed||busy||!configured||!Object.keys(bringDraft).length)return;busy=true;bringRetry.hidden=true;updateControls();bringStatus.textContent='Registrando o que você vai levar…';bringSaveId=bringSaveId||crypto.randomUUID();try{const result=await durableWrite('save',{submissionId:bringSaveId,changes:{...bringDraft}});const p=applyState(result,false);bringDraft={};bringSaveId='';render();renderBring();status.textContent=contributionText(p);bringStatus.textContent='Compromissos confirmados!';}catch(e){if(e.savedLocally){bringDraft={};bringSaveId='';renderBring();bringStatus.textContent=e.message;}else{bringStatus.textContent=e.message+' Suas escolhas continuam no rascunho.';bringRetry.hidden=false;}}finally{busy=false;updateControls();}}
 bringSubmit.onclick=saveBring;bringRetry.onclick=()=>{if(!busy&&ready&&confirmed&&Object.keys(bringDraft).length){saveBring();return;}syncAuthFailed=false;queueGoals(loginGeneration,0,true);};
 function updateExtraControls(){const enabled=canWrite()&&configured&&confirmed&&extraReady&&!busy;for(const key of ['suggest','bringExtra']){$(key+'Name').disabled=!enabled;$(key+'Add').disabled=!enabled;$(key+'Hint').textContent=!configured?'Integração não configurada.':!confirmed?'Aguardando confirmação da planilha.':!extraReady?'Novos itens exigem a atualização do Apps Script pelo organizador.':key==='suggest'?'Sua sugestão é registrada com seu voto Quero.':'O cadastro confirma que você vai levar o item.';}}
