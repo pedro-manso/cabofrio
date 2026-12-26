@@ -372,8 +372,16 @@ function suggestedMemberAllocation(mode,total,selectedValues){
   if(selectedValues.some(x=>x===null))return null;
   return Math.max(0,total-selectedValues.reduce((a,b)=>a+b,0));
 }
+function expenseMemberBlockReason(){
+  if(!canFinance())return 'Entre como membro para cadastrar perfis.';
+  if(!configured)return 'A integração com a planilha não está configurada.';
+  if(busy||pending!==null)return 'Aguarde a sincronização com a planilha.';
+  if(!confirmed||!expenseReady)return expenseAvailability()||'Aguardando sincronização com a planilha.';
+  if(!expenseAdvanced||!expenseProfilesReady)return 'A versão implantada do Apps Script não confirmou suporte a novos membros. Atualize a implantação e recarregue o site.';
+  return '';
+}
 function openNewExpenseMember(){
-  if(!expenseWritable()||!expenseProfilesReady)return;
+  if(!canFinance())return;
   const cents=parseExpenseCents($('expenseValue').value),selected=expenseSelected();
   if(cents===null){$('expenseFormStatus').textContent='Informe o valor total da despesa primeiro.';$('expenseValue').focus();return;}
   const amounts=selected.map(n=>expenseMode==='exact'?(allocationInput(n).value.trim()===''?0:parseFinanceUnits(allocationInput(n).value,expenseMaxCents,true)):0);
@@ -381,13 +389,13 @@ function openNewExpenseMember(){
   if(suggested===null){$('expenseFormStatus').textContent='Confira os valores dos membros já selecionados.';return;}
   newMemberAttempt=null;$('expenseMemberForm').reset();$('expenseMemberValue').value=expenseDecimal(suggested);$('expenseMemberValue').readOnly=expenseMode==='equal';$('expenseMemberValueLabel').textContent=expenseMode==='percent'?'Percentual (%)':'Valor (R$)';
   $('expenseMemberHint').textContent=expenseMode==='equal'?'Cota de '+(selected.length+1)+' participantes, com ajuste de centavos no rateio.':expenseMode==='exact'?'Saldo ainda não distribuído. Você pode ajustar as cotas antes de salvar a despesa.':'Começa em 0%. Ajuste as porcentagens para totalizar 100%.';
-  $('expenseMemberStatus').textContent='';memberDialog.showModal();$('expenseMemberName').focus();
+  $('expenseMemberStatus').textContent='';memberDialog.showModal();updateExpenseControls();$('expenseMemberName').focus();
 }
 $('expenseAddMember').onclick=openNewExpenseMember;
 $('expenseMemberCancel').onclick=()=>{if(!busy)memberDialog.close();};
 memberDialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
 $('expenseMemberForm').addEventListener('submit',async e=>{
-  e.preventDefault();if(!expenseWritable()||!expenseProfilesReady)return;
+  e.preventDefault();const block=expenseMemberBlockReason();if(block){$('expenseMemberStatus').textContent=block;return;}
   const name=$('expenseMemberName').value.trim().replace(/\s+/g,' '),status=$('expenseMemberStatus');
   if(!validFinanceName(name)){status.textContent='Informe um nome válido, de 2 a 60 caracteres.';return;}
   if(financePeople.some(n=>financeNameKey(n)===financeNameKey(name))){status.textContent='Esse membro já está na lista. Selecione o perfil existente.';return;}
@@ -468,7 +476,10 @@ function renderExpenseUtility(){if(expenseTool==='simplify')renderExpenseSimplif
 function expenseWritable(){return canFinance()&&expenseReady&&expenseAdvanced&&configured&&confirmed&&!busy&&pending===null;}
 function updateExpenseControls(){
   const allowed=canFinance(),writable=expenseWritable();
-  $('expenseAddMember').disabled=!writable||!expenseProfilesReady;$('expenseAddMember').title=expenseProfilesReady?'Adicionar novo membro':'Atualize o Apps Script para cadastrar novos membros.';
+  $('expenseAddMember').disabled=!allowed;$('expenseAddMember').title='Adicionar novo membro';
+  const memberBlock=expenseMemberBlockReason(),memberAvailability=$('expenseMemberAvailability');
+  memberAvailability.textContent=memberBlock;memberAvailability.hidden=!memberBlock;
+  $('expenseMemberSubmit').disabled=!!memberBlock||!writable;$('expenseMemberCancel').disabled=busy;
   $('expenseNew').hidden=!allowed;$('expenseNew').disabled=busy;$('expenseNew').parentElement.classList.toggle('has-expense-add',allowed);$('expenseAddExpense').disabled=!allowed||busy;$('expenseAddPayment').disabled=!writable;if(!allowed||busy)closeExpenseAddMenu();
   $('expenseSubmit').disabled=!writable;
   $('expenseDate').readOnly=!expenseDatesReady;$('expenseDateHint').hidden=expenseDatesReady||!expenseReady;
