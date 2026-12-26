@@ -435,7 +435,7 @@ function openPaymentDialog(payment=null,directed=false){
   $('expensePaymentDialogTitle').textContent=payment?'Editar data do pagamento':'Registrar pagamento';
   $('expensePaymentEditSummary').hidden=!payment;$('expensePaymentEditSummary').textContent=payment?expenseDisplayName(payment.from)+' → '+expenseDisplayName(payment.to)+' · '+expenseAmount(payment.cents):'';
   $('expenseSettlePane').hidden=!!payment;$('expenseSettleDate').value=payment?payment.date:expenseLocalDate();$('expenseSettleStatus').textContent='';$('expenseSettleSave').textContent=payment?'Salvar data':'Registrar pagamento';
-  showPaymentNotice('');renderExpenseSettle();dialog.showModal();(payment?$('expenseSettleDate'):directed?$('expenseSettleMember'):$('expenseSettleDirection')).focus();
+  showPaymentNotice('');renderExpenseSettle();dialog.showModal();(payment?$('expenseSettleDate'):$('expensePaymentDialogTitle')).focus({preventScroll:true});
 }
 function renderExpenseSettle(){
   const limit=expenseLimit();$('expenseSettleMemberLabel').textContent=$('expenseSettleDirection').value==='sent'?'Para quem?':'De quem?';$('expenseSettleLimit').textContent=expenseReady?(!$('expenseSettleMember').value?'Selecione o membro.':'Valor disponível para acerto: '+expenseAmount(limit)):expenseAvailability();updateExpenseControls();
