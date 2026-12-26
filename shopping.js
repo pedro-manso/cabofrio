@@ -145,11 +145,11 @@ function financeShares(cents,members,mode='equal',amounts=[]){
   for(let i=0;i<rest;i++)base[order[i]]++;
   return members.map((name,i)=>({name,cents:base[i]}));
 }
-function financeDebts(records,payments){
+function financeDebts(records,payments,onDebtAdded=null){
   const balances=new Map(),key=(a,b)=>JSON.stringify([a,b]);
   function set(from,to,cents){const k=key(from,to);if(cents>0)balances.set(k,{debtor:from,creditor:to,cents});else balances.delete(k);}
   function amount(from,to){return balances.get(key(from,to))?.cents||0;}
-  function add(from,to,cents){if(from!==to&&cents>0)set(from,to,amount(from,to)+cents);}
+  function add(from,to,cents){if(from!==to&&cents>0){set(from,to,amount(from,to)+cents);if(onDebtAdded)onDebtAdded(from,to,cents);}}
   for(const expense of records)for(const part of financeShares(expense.cents,expense.members,expense.mode||'equal',expense.amounts||[]))add(part.name,expense.payer,part.cents);
   for(const p of [...payments].sort((a,b)=>a.createdAt-b.createdAt||a.id.localeCompare(b.id))){
     const owed=amount(p.from,p.to),used=Math.min(p.cents,owed);
@@ -259,8 +259,13 @@ function applyExpensesState(response){
 function markExpensesUnavailable(){expenseReady=false;expenseAdvanced=false;expenseProfilesReady=false;expenseDatesReady=false;expenseDeleteReady=false;expenseOverpaymentReady=false;expensePaymentDateEvents=[];expenseRecords=[];expensePayments=[];expenseEvents=[];expenseIssue='Não foi possível consultar as despesas. Tente novamente.';if(expensesPanel.open)renderExpenses();}
 function expenseAvailability(){if(isGuest())return 'Entre como membro para consultar despesas.';if(!configured)return 'Integração com a planilha não configurada.';return expenseIssue||(expenseReady?'':busy?'Consultando despesas…':'Aguardando sincronização.');}
 function expenseAllDebts(){return expenseReady?financeDebts(expenseRecords,expensePayments):[];}
-function calculateGroupExpenseExport(members,debts,payments){
-  const rows=new Map(members.map((name,index)=>[name,{name,index,paid:0,owed:0}]));
+function calculateGroupExpenseExport(members,records,payments){
+  const rows=new Map(members.map((name,index)=>[name,{name,index,paid:0,owed:0,totalOwed:0}]));
+  // Accumulate every actual obligation before its settlement; ordinary payments
+  // reduce the pending balance, but never reduce the total originally due.
+  const debts=financeDebts(records,payments,(debtor,creditor,cents)=>{
+    if(rows.has(debtor)&&rows.has(creditor))rows.get(debtor).totalOwed+=cents;
+  });
   for(const entry of debts){
     if(!entry||!rows.has(entry.debtor)||!rows.has(entry.creditor)||entry.debtor===entry.creditor||!Number.isSafeInteger(entry.cents)||entry.cents<=0)continue;
     rows.get(entry.debtor).owed+=entry.cents;
@@ -272,9 +277,9 @@ function calculateGroupExpenseExport(members,debts,payments){
   return [...rows.values()].filter(row=>row.owed>0).sort((a,b)=>b.paid-a.paid||a.index-b.index);
 }
 function expenseGroupExportReport(){
-  const rows=calculateGroupExpenseExport(financePeople,expenseAllDebts(),expensePayments);
-  const lines=rows.map(row=>'- '+expenseDisplayName(row.name)+': ('+expenseAmount(row.paid)+' / '+expenseAmount(row.owed)+')');
-  return ['Resumo de despesas e pagamentos','(Pago / saldo devedor total)','',...(lines.length?lines:['Nenhum membro possui saldo devedor em aberto.'])].join('\n');
+  const rows=calculateGroupExpenseExport(financePeople,expenseRecords,expensePayments);
+  const lines=rows.map(row=>'- '+expenseDisplayName(row.name)+': ('+expenseAmount(row.paid)+' / '+expenseAmount(row.totalOwed)+')');
+  return ['Resumo de despesas e pagamentos','(Pago / total devido)','',...(lines.length?lines:['Nenhum membro possui saldo devedor em aberto.'])].join('\n');
 }
 function setGroupExpenseExportStatus(message){
   const status=$('expenseGroupExportStatus');if(!status)return;
