@@ -514,7 +514,6 @@ function updateExpenseControls(){
   for(const box of expenseParticipantInputs())allocationInput(box.value).disabled=busy||!allowed||expenseMode==='equal'||!box.checked;
   $('expenseCancel').disabled=busy;
   const limit=expenseLimit(),entered=parseExpenseCents($('expenseSettleValue').value),dateOK=validExpenseDate($('expenseSettleDate').value);
-  $('expenseRegisterPayment').hidden=!allowed;$('expenseRegisterPayment').disabled=!writable;
   $('expenseSettleDate').readOnly=!expenseDatesReady;$('expenseSettleDateHint').hidden=expenseDatesReady||!expenseReady;
   for(const input of $('expensePaymentForm').querySelectorAll('input,select'))input.disabled=busy||!allowed;
   $('expenseSettleSave').disabled=!writable||!dateOK||(expensePaymentEditing?!expenseDatesReady:entered===null||entered>limit);$('expenseSettleFull').disabled=!writable||limit===0;$('expensePaymentCancel').disabled=busy;
@@ -574,7 +573,6 @@ $('expenseToggleSimplify').onclick=()=>{expenseSimplified=!expenseSimplified;ren
 $('expenseApplySimplify').onclick=()=>{expenseSimplified=true;renderExpenses();setExpenseView('debts');};
 $('expenseSettleMember').onchange=renderExpenseSettle;$('expenseSettleDirection').onchange=renderExpenseSettle;$('expenseSettleValue').oninput=updateExpenseControls;
 $('expenseSettleFull').onclick=()=>{const limit=expenseLimit();if(limit>0){$('expenseSettleValue').value=expenseDecimal(limit);updateExpenseControls();}};
-$('expenseRegisterPayment').onclick=()=>openPaymentDialog();
 $('expensePaymentForm').addEventListener('submit',submitExpenseSettlement);
 $('expenseSettleDate').oninput=updateExpenseControls;
 $('expensePaymentCancel').onclick=()=>{if(!busy)$('expensePaymentDialog').close();};
