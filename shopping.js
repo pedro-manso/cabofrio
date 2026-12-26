@@ -507,8 +507,20 @@ function preferredSettlementDirection(debts,roster,viewer,other,current='sent'){
   const sent=financePaymentLimit(debts,roster,viewer,other),received=financePaymentLimit(debts,roster,other,viewer);
   if(sent>0&&received===0)return 'sent';if(received>0&&sent===0)return 'received';return current;
 }
+let expenseMovementManuallySelected=false;
+function syncExpenseMovementButtons(disabled){
+  const direction=$('expenseSettleDirection').value;
+  for(const [id,value] of [['expenseMovementSent','sent'],['expenseMovementReceived','received']]){
+    const button=$(id);if(!button)continue;
+    button.setAttribute('aria-pressed',String(direction===value));button.disabled=disabled;
+  }
+}
+function selectExpenseMovement(value){
+  if(!['sent','received'].includes(value)||busy||!canFinance()||expensePaymentEditing)return;
+  expenseMovementManuallySelected=true;$('expenseSettleDirection').value=value;renderExpenseSettle();
+}
 function chooseSettlementDirection(){
-  const direction=$('expenseSettleDirection');if(expenseReady)direction.value=preferredSettlementDirection(expenseAllDebts(),financePeople,member,$('expenseSettleMember').value,direction.value);renderExpenseSettle();
+  const direction=$('expenseSettleDirection');if(expenseReady&&!expenseMovementManuallySelected)direction.value=preferredSettlementDirection(expenseAllDebts(),financePeople,member,$('expenseSettleMember').value,direction.value);renderExpenseSettle();
 }
 function fillExpenseMemberSelects(){
   for(const [id,options] of [['expenseSettleMember',financePeople.filter(x=>x!==member)],['expenseExportMember',financePeople]]){
@@ -530,7 +542,7 @@ function showPaymentNotice(message){const status=$('expensePaymentNotice');statu
 function openPaymentDialog(payment=null){
   if(!expenseWritable()||payment&&(!expenseDatesReady||payment.from!==member&&payment.to!==member))return;
   expensePaymentEditing=payment?{paymentId:payment.id,expectedRevision:payment.dateRevision}:null;
-  const dialog=$('expensePaymentDialog'),form=$('expensePaymentForm');form.reset();fillExpenseMemberSelects();$('expenseSettleMember').value='';$('expenseSettleDirection').value='sent';$('expenseSettleDirectionLabel').hidden=false;$('expenseSettleDirection').hidden=false;
+  const dialog=$('expensePaymentDialog'),form=$('expensePaymentForm');form.reset();fillExpenseMemberSelects();$('expenseSettleMember').value='';expenseMovementManuallySelected=false;$('expenseSettleDirection').value='sent';$('expenseSettleDirectionLabel').hidden=false;
   $('expensePaymentDialogTitle').textContent=payment?'Editar data do pagamento':'Registrar pagamento';
   $('expensePaymentEditSummary').hidden=!payment;$('expensePaymentEditSummary').textContent=payment?expenseDisplayName(payment.from)+' → '+expenseDisplayName(payment.to)+' · '+expenseAmount(payment.cents):'';
   $('expenseSettlePane').hidden=!!payment;$('expenseSettleDate').value=payment?payment.date:expenseLocalDate();$('expenseSettleStatus').textContent='';$('expenseSettleSave').textContent=payment?'Salvar data':'Registrar pagamento';
@@ -590,6 +602,7 @@ function updateExpenseControls(){
   const limit=expenseLimit(),entered=parseExpenseCents($('expenseSettleValue').value),dateOK=validExpenseDate($('expenseSettleDate').value);updateExpenseSettleHint(limit,entered);
   $('expenseSettleDate').readOnly=!expenseDatesReady;$('expenseSettleDateHint').hidden=expenseDatesReady||!expenseReady;
   for(const input of $('expensePaymentForm').querySelectorAll('input,select'))input.disabled=busy||!allowed;
+  syncExpenseMovementButtons(busy||!allowed||!!expensePaymentEditing);
   $('expenseSettleSave').disabled=!writable||!dateOK||(expensePaymentEditing?!expenseDatesReady:!canEnterSettlement(expenseSettlementPair(),entered,limit,expenseOverpaymentReady));$('expenseSettleFull').disabled=!writable||limit===0;$('expensePaymentCancel').disabled=busy;
   for(const edit of $('expensePaymentRows').querySelectorAll('button'))edit.disabled=!writable;
   $('expenseApplySimplify').disabled=!expenseReady;$('expenseCopy').disabled=!expenseReady;$('expenseWhatsApp').disabled=!expenseReady;
@@ -653,7 +666,9 @@ $('expenseValue').addEventListener('input',updateAllocationPreview);
 for(const b of expenseForm.querySelectorAll('[data-expense-tool]'))b.onclick=()=>{if(!busy){setExpenseTool(b.dataset.expenseTool);if(b.dataset.expenseTool==='members')$('expenseSelectAll').focus();}};
 $('expenseToggleSimplify').onclick=()=>{expenseSimplified=!expenseSimplified;renderExpenses();};
 $('expenseApplySimplify').onclick=()=>{expenseSimplified=true;renderExpenses();setExpenseView('debts');};
-$('expenseSettleMember').onchange=chooseSettlementDirection;$('expenseSettleDirection').onchange=renderExpenseSettle;$('expenseSettleValue').oninput=updateExpenseControls;
+$('expenseSettleMember').onchange=chooseSettlementDirection;$('expenseSettleDirection').onchange=()=>{expenseMovementManuallySelected=true;renderExpenseSettle();};$('expenseSettleValue').oninput=updateExpenseControls;
+if($('expenseMovementSent'))$('expenseMovementSent').onclick=()=>selectExpenseMovement('sent');
+if($('expenseMovementReceived'))$('expenseMovementReceived').onclick=()=>selectExpenseMovement('received');
 $('expenseSettleFull').onclick=()=>{const limit=expenseLimit();if(limit>0){$('expenseSettleValue').value=expenseDecimal(limit);updateExpenseControls();}};
 $('expensePaymentForm').addEventListener('submit',submitExpenseSettlement);
 $('expenseSettleDate').oninput=updateExpenseControls;
