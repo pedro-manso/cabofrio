@@ -138,7 +138,7 @@ function state_(rows,index,financeMember,coreOnly=false){
   const id=groupAccess_();replicaPut_(id,'core',rows);
   return {...checklistState_(rows,index),...readMap_(id,index,rows),...(coreOnly?{}:expensesPayload_(index,financeMember))};
 }
-function withLock_(task){let lock;try{lock=LockService.getScriptLock();lock.waitLock(15000);return task();}catch(e){console.error(String(e));const msg=String(e.message||'');return {ok:false,error:['Voto alterado em outro dispositivo. Atualize e revise suas escolhas.','Integração ainda não configurada pelo organizador.','Código do grupo incorreto.','Participante inválido.','Estrutura da planilha diferente da esperada. Avise o organizador.','Dados da planilha inválidos. Avise o organizador.','Envio inválido.','Este identificador de envio já foi usado.','Estrutura da aba Itens adicionais inválida.','Dados da aba Itens adicionais inválidos.','Estrutura das quantidades inválida. Avise o organizador.','Nome inválido: use de 2 a 90 caracteres.','Este item já está na lista original.','Limite de itens adicionais atingido.','Estrutura da aba Sugestões roteiro inválida.','Pesquisa expirada. Pesquise novamente.','Pesquisa inválida.','Ative o Google Places nas propriedades do Apps Script.','Coordenadas do local indisponíveis. Escolha outro resultado.','Google Places indisponível. Confira a chave, a API e o faturamento.','Estrutura da aba Sugestões mapa inválida.','Dados da sugestão inválidos.','Não é possível avaliar sua própria sugestão.','Sugestão não encontrada.','Limite de sugestões atingido.','Este local está fora da região do mapa.','Pesquisa não configurada.','Pesquisa indisponível.','Apps Script sem autorização para acessar APIs externas. Avise o organizador.','Limite de chamadas externas do Apps Script atingido.','Falha de conexão com o Geoapify. Tente novamente.','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 401).','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 403).','Limite de pesquisas do Geoapify atingido (HTTP 429).','Geoapify rejeitou os parâmetros da pesquisa (HTTP 400).','Resposta inválida do Geoapify.','Aguarde alguns segundos antes de pesquisar novamente.','Estrutura da aba Despesas inválida.','Dados da aba Despesas inválidos.','Dados da despesa inválidos.','Limite de despesas atingido.','Estrutura da aba Acertos despesas inválida.','Dados da aba Acertos despesas inválidos.','Dados do acerto inválidos.','Limite de acertos atingido.','Despesa não encontrada.','Somente o pagador pode editar a despesa.','Somente o pagador pode excluir a despesa.','Despesa alterada por outro envio. Atualize e tente novamente.','Valor do acerto excede a dívida disponível.','Estrutura da aba Membros despesas inválida.','Dados da aba Membros despesas inválidos.','Nome de membro inválido.','Já existe um membro com esse nome.','Limite de membros adicionais atingido.','Data financeira inválida.','Estrutura da aba Datas acertos inválida.','Dados da aba Datas acertos inválidos.','Acerto não encontrado.','Somente pagador ou recebedor pode editar a data.','Acerto alterado por outro envio. Atualize e tente novamente.','Limite de alterações de data atingido.'].includes(msg)||/^Geoapify indisponível \(HTTP [1-5]\d{2}\)\.$/.test(msg)?msg:'Não foi possível confirmar a operação. Tente novamente.'};}finally{if(lock&&lock.hasLock())lock.releaseLock();}}
+function withLock_(task){let lock;try{lock=LockService.getScriptLock();lock.waitLock(15000);return task();}catch(e){console.error(String(e));const msg=String(e.message||'');return {ok:false,error:['Voto alterado em outro dispositivo. Atualize e revise suas escolhas.','Integração ainda não configurada pelo organizador.','Código do grupo incorreto.','Participante inválido.','Estrutura da planilha diferente da esperada. Avise o organizador.','Dados da planilha inválidos. Avise o organizador.','Envio inválido.','Este identificador de envio já foi usado.','Estrutura da aba Itens adicionais inválida.','Dados da aba Itens adicionais inválidos.','Estrutura das quantidades inválida. Avise o organizador.','Nome inválido: use de 2 a 90 caracteres.','Este item já está na lista original.','Limite de itens adicionais atingido.','Estrutura da aba Sugestões roteiro inválida.','Pesquisa expirada. Pesquise novamente.','Pesquisa inválida.','Ative o Google Places nas propriedades do Apps Script.','Coordenadas do local indisponíveis. Escolha outro resultado.','Google Places indisponível. Confira a chave, a API e o faturamento.','Estrutura da aba Sugestões mapa inválida.','Dados da sugestão inválidos.','Não é possível avaliar sua própria sugestão.','Sugestão não encontrada.','Limite de sugestões atingido.','Este local está fora da região do mapa.','Pesquisa não configurada.','Pesquisa indisponível.','Apps Script sem autorização para acessar APIs externas. Avise o organizador.','Limite de chamadas externas do Apps Script atingido.','Falha de conexão com o Geoapify. Tente novamente.','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 401).','Geoapify rejeitou a chave ou suas restrições de acesso (HTTP 403).','Limite de pesquisas do Geoapify atingido (HTTP 429).','Geoapify rejeitou os parâmetros da pesquisa (HTTP 400).','Resposta inválida do Geoapify.','Aguarde alguns segundos antes de pesquisar novamente.','Estrutura da aba Despesas inválida.','Dados da aba Despesas inválidos.','Dados da despesa inválidos.','Limite de despesas atingido.','Estrutura da aba Acertos despesas inválida.','Dados da aba Acertos despesas inválidos.','Dados do acerto inválidos.','Limite de acertos atingido.','Despesa não encontrada.','Somente o pagador pode editar a despesa.','Somente o pagador pode excluir a despesa.','Despesa alterada por outro envio. Atualize e tente novamente.','Valor do acerto excede a dívida disponível.','Estrutura da aba Membros despesas inválida.','Dados da aba Membros despesas inválidos.','Nome de membro inválido.','Já existe um membro com esse nome.','Limite de membros adicionais atingido.','Data financeira inválida.','Estrutura da aba Datas acertos inválida.','Dados da aba Datas acertos inválidos.','Acerto não encontrado.','Somente pagador ou recebedor pode editar o pagamento.','Acerto alterado por outro envio. Atualize e tente novamente.','Limite de alterações de pagamentos atingido.'].includes(msg)||/^Geoapify indisponível \(HTTP [1-5]\d{2}\)\.$/.test(msg)?msg:'Não foi possível confirmar a operação. Tente novamente.'};}finally{if(lock&&lock.hasLock())lock.releaseLock();}}
 function syncFingerprint(value){
   const str=JSON.stringify(value);let a=2166136261,b=5381;
   for(let i=0;i<str.length;i++){const k=str.charCodeAt(i);a=Math.imul(a^k,16777619);b=Math.imul(b,33)^k;}
@@ -468,7 +468,9 @@ function settlementRows_(sh,roster=PEOPLE){
     seen.add(id);return {id,createdAt:stamp.getTime(),author,date,dateRevision:id,...data};
   });
 }
-// A data editável é metadado. As revisões são eventos separados e nunca novos pagamentos.
+// A coluna H guarda os dados revisados. Linhas antigas só alteram a data.
+function paymentSnapshot_(p){return {from:p.from,to:p.to,cents:p.cents};}
+function samePayment_(a,b){return a.from===b.from&&a.to===b.to&&a.cents===b.cents;}
 function settlementDateSheet_(id,create){
   const ss=SpreadsheetApp.openById(id);let sh=ss.getSheetByName('Datas acertos');
   if(!sh&&create){sh=ss.insertSheet('Datas acertos');sh.appendRow(SETTLEMENT_DATE_HEADERS);sh.setFrozenRows(1);sh.getRange(1,1,1,7).setFontWeight('bold');[270,150,150,270,155,155,270].forEach((w,i)=>sh.setColumnWidth(i+1,w));financeDateColumn_(sh,5);financeDateColumn_(sh,6);}
@@ -478,20 +480,23 @@ function settlementDateSheet_(id,create){
 function settlementDateRows_(sh,payments,roster){
   if(!sh||sh.getLastRow()<2)return [];
   const seen=new Set(payments.map(p=>p.id)),state=new Map(payments.map(p=>[p.id,{...p}]));
-  return sh.getRange(2,1,sh.getLastRow()-1,7).getValues().map(row=>{
-    const [id,stamp,author,paymentId,rawBefore,rawDate,expectedRevision]=row,p=state.get(paymentId);
+  return sh.getRange(2,1,sh.getLastRow()-1,8).getValues().map(row=>{
+    const [id,stamp,author,paymentId,rawBefore,rawDate,expectedRevision,rawPayment]=row,p=state.get(paymentId);
     let before,date;try{before=financeCellDate_(rawBefore);date=financeCellDate_(rawDate);}catch(e){throw Error('Dados da aba Datas acertos inválidos.');}
-    if(!financeId_(id)||seen.has(id)||!(stamp instanceof Date)||!Number.isFinite(stamp.getTime())||!roster.includes(author)||!p||author!==p.from&&author!==p.to||p.dateRevision!==expectedRevision||p.date!==before||before===date)throw Error('Dados da aba Datas acertos inválidos.');
-    seen.add(id);p.date=date;p.dateRevision=id;return {id,createdAt:stamp.getTime(),author,paymentId,before,date,expectedRevision};
+    if(!financeId_(id)||seen.has(id)||!(stamp instanceof Date)||!Number.isFinite(stamp.getTime())||!roster.includes(author)||!p||author!==p.from&&author!==p.to||p.dateRevision!==expectedRevision||p.date!==before)throw Error('Dados da aba Datas acertos inválidos.');
+    const previous=paymentSnapshot_(p),payment=rawPayment?paymentData_(author,JSON.parse(rawPayment),roster):previous;
+    if(before===date&&samePayment_(previous,payment))throw Error('Revisão de pagamento vazia.');
+    seen.add(id);Object.assign(p,payment,{date,dateRevision:id});
+    return {id,createdAt:stamp.getTime(),author,paymentId,before,date,expectedRevision,previous,payment};
   });
 }
 function currentPayments_(payments,dateEvents){
   const current=new Map(payments.map(p=>[p.id,{...p}]));
-  for(const change of dateEvents){const p=current.get(change.paymentId);p.date=change.date;p.dateRevision=change.id;}
+  for(const change of dateEvents){const p=current.get(change.paymentId);Object.assign(p,change.payment,{date:change.date,dateRevision:change.id});}
   return Array.from(current.values());
 }
 function expensePayloadV2_(events,payments,roster={members:PEOPLE,extra:[]},dateEvents=[]){
-  return {expensesReady:true,expensesVersion:2,expenseProfilesReady:true,expenseDatesReady:true,expenseDeleteReady:true,expenseOverpaymentReady:true,expenseMembers:roster.members,expenseMemberEvents:roster.extra,expenses:currentExpenses_(events),expenseEvents:events,settlements:currentPayments_(payments,dateEvents),settlementDateEvents:dateEvents};
+  return {expensesReady:true,expensesVersion:2,expenseProfilesReady:true,expenseDatesReady:true,expenseDeleteReady:true,expenseOverpaymentReady:true,expensePaymentEditReady:true,expenseMembers:roster.members,expenseMemberEvents:roster.extra,expenses:currentExpenses_(events),expenseEvents:events,settlements:currentPayments_(payments,dateEvents),settlementDateEvents:dateEvents};
 }
 function financePayloadFor_(id,roster=financeRoster_(id)){
   const events=expenseRows_(expenseSheet_(id,false),roster.members),payments=settlementRows_(settlementSheet_(id,false),roster.members),dateEvents=settlementDateRows_(settlementDateSheet_(id,false),payments,roster.members);
@@ -565,16 +570,19 @@ function shoppingExpensePaymentDate(member,code,submissionId,input){
     const auth=financeAuth_(member,code),roster=financeRoster_(auth.id);member=auth.member;
     if(!financeId_(submissionId)||!input||!financeId_(input.paymentId)||!financeId_(input.expectedRevision))throw Error('Envio inválido.');
     const date=financeDate_(input.date),events=expenseRows_(expenseSheet_(auth.id,false),roster.members),payments=settlementRows_(settlementSheet_(auth.id,false),roster.members),sh=settlementDateSheet_(auth.id,true),dateEvents=settlementDateRows_(sh,payments,roster.members),old=dateEvents.find(x=>x.id===submissionId);
-    if(old){if(old.author!==member||old.paymentId!==input.paymentId||old.expectedRevision!==input.expectedRevision||old.date!==date)throw Error('Este identificador de envio já foi usado.');return {ok:true,...expensePayloadV2_(events,payments,roster,dateEvents)};}
+    if(old){if(old.author!==member||old.paymentId!==input.paymentId||old.expectedRevision!==input.expectedRevision||old.date!==date||!samePayment_(old.payment,input.payment===undefined?old.previous:paymentData_(member,input.payment,roster.members)))throw Error('Este identificador de envio já foi usado.');return {ok:true,...expensePayloadV2_(events,payments,roster,dateEvents)};}
     if(roster.extra.some(x=>x.id===submissionId)||events.some(x=>x.id===submissionId)||payments.some(x=>x.id===submissionId))throw Error('Este identificador de envio já foi usado.');
     const p=currentPayments_(payments,dateEvents).find(p=>p.id===input.paymentId);
     if(!p)throw Error('Acerto não encontrado.');
     if(member!==p.from&&member!==p.to)throw Error('Somente pagador ou recebedor pode editar a data.');
     if(p.dateRevision!==input.expectedRevision)throw Error('Acerto alterado por outro envio. Atualize e tente novamente.');
-    if(p.date===date)return {ok:true,...expensePayloadV2_(events,payments,roster,dateEvents)};
+    const previous=paymentSnapshot_(p),payment=input.payment===undefined?previous:paymentData_(member,input.payment,roster.members);
+    if(p.date===date&&samePayment_(payment,previous))return {ok:true,...expensePayloadV2_(events,payments,roster,dateEvents)};
     if(dateEvents.length>=SETTLEMENT_DATE_MAX)throw Error('Limite de alterações de data atingido.');
-    const now=new Date(),change={id:submissionId,createdAt:now.getTime(),author:member,paymentId:p.id,before:p.date,date,expectedRevision:p.dateRevision};
-    sh.appendRow([submissionId,now,member,p.id,p.date,date,p.dateRevision]);SpreadsheetApp.flush();dateEvents.push(change);
+    const now=new Date(),change={id:submissionId,createdAt:now.getTime(),author:member,paymentId:p.id,before:p.date,date,expectedRevision:p.dateRevision,previous,payment};
+    const header=sh.getRange(1,8);
+    if(!header.getValue())header.setValue('Pagamento revisado (JSON)');
+    sh.appendRow([submissionId,now,member,p.id,p.date,date,p.dateRevision,JSON.stringify(payment)]);SpreadsheetApp.flush();dateEvents.push(change);
     return {ok:true,...expensePayloadV2_(events,payments,roster,dateEvents)};
   });
 }
