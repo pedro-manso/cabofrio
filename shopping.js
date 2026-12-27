@@ -355,7 +355,7 @@ async function drainOutbox(force=false){if(!canFinance()||!configured||!confirme
 $('outboxLaunch').onclick=()=>{if(!canFinance()||!confirmed)return;openContentModal($('outboxPanel'));renderOutbox();};$('outboxClose').onclick=()=>$('outboxPanel').close();$('outboxRetry').onclick=()=>drainOutbox(true);
 window.addEventListener('online',()=>{if(!busy)refreshMapSuggestions(false);});
 
-function updateControls(){const n=Object.keys(draft).length;$('shoppingDraftCount').textContent=n?n+' alteração(ões) pendente(s) · envio parcial permitido.':'Nenhuma alteração pendente.';submit.disabled=!canWrite()||!configured||!confirmed||busy||!n;submit.textContent=busy?'Aguarde…':'Enviar minhas escolhas';list.querySelectorAll('button.shopping-choice').forEach(b=>{b.disabled=(busy&&!readSyncActive)||!canWrite()||configured&&!confirmed;});updateBringControls();updateGoals();syncReviewMeta();if($('rankingPanel').open)renderRanking();renderOutbox();updateExpenseControls();syncOperationLoading();}
+function updateControls(){updateShoppingExport();const n=Object.keys(draft).length;$('shoppingDraftCount').textContent=n?n+' alteração(ões) pendente(s) · envio parcial permitido.':'Nenhuma alteração pendente.';submit.disabled=!canWrite()||!configured||!confirmed||busy||!n;submit.textContent=busy?'Aguarde…':'Enviar minhas escolhas';list.querySelectorAll('button.shopping-choice').forEach(b=>{b.disabled=(busy&&!readSyncActive)||!canWrite()||configured&&!confirmed;});updateBringControls();updateGoals();syncReviewMeta();if($('rankingPanel').open)renderRanking();renderOutbox();updateExpenseControls();syncOperationLoading();}
 function resetPurchaseAccordions(){
   list.querySelectorAll('details.shopping-category').forEach(group=>{group.open=group.dataset.category===purchaseCats[0];});
 }
@@ -441,6 +441,46 @@ function updateBringControls(){
   bringList.querySelectorAll('button').forEach(b=>{b.disabled=busy||!canWrite()||!qtyReady;});
   updateExtraControls();updateBringExport();
 }
+function currentShoppingExport(){
+  if(!confirmed||!extraReady)return null;
+  const blocks=['*🛒 LISTA DE COMPRAS — Entre Lagos*'];
+  const icons=['☕','🍝','🥩','🍻','💡'];
+  [...purchaseCats,'Sugestões'].forEach((cat,i)=>{
+    const rows=order.filter(x=>x.category===cat).map(x=>'• '+x.name.replace(/\s+/g,' ').trim());
+    if(rows.length)blocks.push(['*'+icons[i]+' '+cat+'*',...rows].join('\n'));
+  });
+  return blocks.join('\n\n');
+}
+function setShoppingExportStatus(message){const status=$('shoppingExportStatus');if(status){status.textContent=message;status.hidden=!message;}}
+function updateShoppingExport(){
+  const button=$('shoppingExport');if(!button)return;
+  const report=currentShoppingExport(),available=report!==null;
+  button.disabled=!available;
+  button.title=available?'Exportar lista de compras':'Aguardando a lista de compras.';
+  const modal=$('shoppingExportDialog');if(!modal.open)return;
+  const area=$('shoppingExportText'),value=report||'';
+  if(area.value!==value){area.value=value;setShoppingExportStatus('');}
+  $('shoppingExportCopy').disabled=!available;
+  if(!available)setShoppingExportStatus('Aguarde a sincronização da lista completa.');
+}
+function openShoppingExport(){
+  const modal=$('shoppingExportDialog');if(!modal||currentShoppingExport()===null)return;
+  setShoppingExportStatus('');
+  if(!modal.open)modal.showModal();
+  updateShoppingExport();
+  $('shoppingExportTitle').focus({preventScroll:true});
+}
+async function copyShoppingExport(){
+  const area=$('shoppingExportText');
+  if(!area?.value||currentShoppingExport()===null)return;
+  return copyListText(area,setShoppingExportStatus);
+}
+if($('shoppingExport')){
+  $('shoppingExport').onclick=openShoppingExport;
+  $('shoppingExportClose').onclick=()=>$('shoppingExportDialog').close();
+  $('shoppingExportCopy').onclick=copyShoppingExport;
+  panel.addEventListener('close',()=>{if($('shoppingExportDialog').open)$('shoppingExportDialog').close();});
+}
 function bringExportReport(items,data,who){
   const rows=[];
   const clean=value=>String(value).replace(/\s+/g,' ').trim();
@@ -485,11 +525,14 @@ function openBringExport(){
 async function copyBringExport(){
   const area=$('bringExportText');
   if(!area?.value||currentBringExport()===null)return;
-  try{await navigator.clipboard.writeText(area.value);setBringExportStatus('Texto copiado! Pronto para enviar no WhatsApp.');}
+  return copyListText(area,setBringExportStatus);
+}
+async function copyListText(area,setStatus){
+  try{await navigator.clipboard.writeText(area.value);setStatus('Texto copiado! Pronto para enviar no WhatsApp.');}
   catch{
     area.focus();area.select();
-    try{setBringExportStatus(document.execCommand('copy')?'Texto copiado! Pronto para enviar no WhatsApp.':'Copie o texto selecionado.');}
-    catch{setBringExportStatus('Copie o texto selecionado.');}
+    try{setStatus(document.execCommand('copy')?'Texto copiado! Pronto para enviar no WhatsApp.':'Copie o texto selecionado.');}
+    catch{setStatus('Copie o texto selecionado.');}
   }
 }
 function bringDetail(v){
