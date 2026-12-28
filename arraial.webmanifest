@@ -1,0 +1,23 @@
+{
+  "name": "Arraial · Entre Lagos",
+  "short_name": "Arraial",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#173f3c",
+  "background_color": "#fbf6e7",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "./arraial-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./arraial-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

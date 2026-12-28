@@ -378,6 +378,103 @@ const tally=node('span',undefined,'shopping-tally'),v=votes[item.id]||{yes:0,no:
 function reviewProgress(rows,who){const others=rows.filter(s=>s.author!==who),done=others.filter(s=>typeof s.own==='boolean').length;return {done,total:others.length,complete:others.length>0&&done===others.length};}
 function goalState(data,routeDone,reviewDone=false){const shopping=categoryProgress(data),bringing=allBring().filter(x=>data[x.id]?.own===true).length;return {shopping,bringing,route:routeDone===true,review:reviewDone===true,total:Number(shopping.complete)+Number(bringing>0)+Number(routeDone===true)+Number(reviewDone===true)};}
 
+
+let pushPublic='',pushRegistration=null,pushBusy=false,pushTarget=new URL(location.href).searchParams.get('aviso');
+const pushBell=$('pushBell'),pushPanel=$('pushPanel'),pushEnable=$('pushEnable'),pushNote=$('pushNote');
+const pushSupported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&window.isSecureContext;
+const iosHomeNeeded=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+function pushStatus(text){pushNote.textContent=text;}
+function pushRefresh(){
+  if(!pushBell||pushBusy)return;
+  pushEnable.disabled=true;
+  if(iosHomeNeeded&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){
+    pushStatus('No iPhone, abra no Safari, toque em Compartilhar → Adicionar à Tela de Início e abra o ícone Arraial para ativar os avisos.');return;
+  }
+  if(!pushSupported){pushStatus('Este navegador não oferece Web Push. Use um navegador compatível.');return;}
+  if(Notification.permission==='denied'){pushStatus('As notificações estão bloqueadas. Libere os avisos nas configurações do aparelho ou navegador.');return;}
+  if(!pushRegistration||!ready||!pushPublic){
+    pushStatus(ready&&!pushPublic?'Os avisos ainda aguardam a ativação pelo organizador.':'Conectando ao serviço de avisos…');return;
+  }
+  pushEnable.disabled=false;
+  pushStatus('Receba lembretes da mala, pagamentos, despesas e sugestões neste aparelho para o perfil '+member+'. Os avisos podem aparecer na tela bloqueada.');
+}
+async function pushOwner(who){
+  const c=await caches.open('arraial-push-v1'),url=new URL('push-owner',location.href);
+  const cached=await c.match(url),previous=cached&&await cached.text();
+  if(previous&&previous!==who){
+    await c.delete(url);
+    const reg=await navigator.serviceWorker.getRegistration('./');
+    if(reg){const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();}
+  }
+  return previous===who;
+}
+let pushOffer='';
+function pushMaybeOffer(){
+  if(!pushOffer||pushOffer!==member||!ready||!pushPublic||pushTarget||document.hidden||document.querySelector('dialog[open]'))return;
+  pushOffer='';
+  try{
+    if(sessionStorage.getItem('askedPush:'+member))return;
+    sessionStorage.setItem('askedPush:'+member,'1');
+  }catch{}
+  pushPanel.showModal();
+}
+async function pushLogin(){
+  if(!pushBell||!member)return;
+  const who=member;
+  pushOffer='';pushBell.hidden=false;pushBell.textContent='🔔';
+  if(pushSupported)try{
+    const same=await pushOwner(who);
+    const registered=await navigator.serviceWorker.register('./arraial-sw.js',{scope:'./'});
+    pushRegistration=await navigator.serviceWorker.ready;
+    if(member!==who)return;
+    if(same&&await registered.pushManager.getSubscription()&&Notification.permission==='granted'){
+      pushBell.textContent='🔔 ✓';pushRefresh();return;
+    }
+  }catch{pushStatus('Não foi possível iniciar os avisos neste navegador.');return;}
+  if(member!==who)return;
+  pushRefresh();
+  if(!pushSupported||Notification.permission!=='denied'){pushOffer=who;pushMaybeOffer();}
+}
+function pushOpenTarget(){
+  if(!pushTarget||!member||document.querySelector('dialog[open]'))return;
+  const kind=pushTarget;
+  if(kind==='packing'&&!packingState()&&!confirmed)return;
+  if(!canFinance()&&!canWrite())return;
+  pushTarget='';
+  const url=new URL(location.href);url.searchParams.delete('aviso');history.replaceState(history.state,'',url);
+  if(kind==='packing'){if(packingState())$('goalPacking').click();else if(canWrite())openBring();}
+  else if(kind==='review'&&canWrite())openReview();
+  else if(kind==='payment'||kind==='expense'){openExpenses();setExpenseView(kind==='expense'?'list':'debts');}
+}
+if(pushBell){
+  pushBell.onclick=()=>{pushRefresh();pushPanel.showModal();};
+  $('pushLater').onclick=()=>pushPanel.close();
+  pushEnable.onclick=async()=>{
+    if(pushBusy||!member||!pushPublic||!pushRegistration)return;
+    const who=member,publicKey=pushPublic;
+    pushBusy=true;pushEnable.disabled=true;
+    try{
+      const permission=await Notification.requestPermission();
+      if(permission!=='granted'){pushStatus('Permissão não concedida. Você pode ativar os avisos depois.');return;}
+      pushStatus('Ativando avisos para '+who+'…');
+      const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
+      let sub=await pushRegistration.pushManager.getSubscription();
+      if(sub&&String(new Uint8Array(sub.options.applicationServerKey))!==String(bytes)){await sub.unsubscribe();sub=null;}
+      if(!sub)sub=await pushRegistration.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bytes});
+      for(let i=0;i<80&&(pending||busy||!ready);i++)await new Promise(resolve=>setTimeout(resolve,250));
+      if(member!==who)return;
+      const r=await rpc('pushSubscribe',{subscription:sub.toJSON()});
+      if(!r.ok||member!==who)throw Error();
+      const c=await caches.open('arraial-push-v1');await c.put(new URL('push-owner',location.href),new Response(who));
+      pushStatus('Avisos ativados para '+who+' neste aparelho.');pushBell.textContent='🔔 ✓';
+      $('pushLater').textContent='Fechar';
+    }catch{pushStatus('Não foi possível ativar os avisos. Confira a conexão e tente novamente.');pushEnable.disabled=false;}
+    finally{pushBusy=false;}
+  };
+  navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='arraial-open'){pushTarget=e.data.kind;pushOpenTarget();}});
+  document.addEventListener('close',()=>setTimeout(()=>{pushOpenTarget();pushMaybeOffer();},0),true);
+}
+
 const packingTrip='2026-12-30',packingStart='2026-12-28';
 const packingClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
 const packingMemory=new Map(),packingPrompted=new Set();
@@ -452,7 +549,7 @@ function syncPacking(){
   }
   if(!state)return null;
   if(list.open)paintPacking(state);
-  if(state.today===packingTrip&&!state.done&&!packingPrompted.has(state.key)&&!document.hidden&&!document.querySelector('dialog[open]')){
+  if(!pushTarget&&state.today===packingTrip&&!state.done&&!packingPrompted.has(state.key)&&!document.hidden&&!document.querySelector('dialog[open]')){
     packingPrompted.add(state.key);prompt.showModal();
   }
   return state;
@@ -478,7 +575,7 @@ if($('goalPacking')){
   setInterval(refreshPacking,60000);
 }
 
-function updateGoals(){const hasProgress=confirmed||cachedGoals,review=reviewProgress(mapSuggestions,member),p=goalState(hasProgress?votes:{},hasProgress&&routeSuggested,hasProgress&&mapReviewReady&&review.complete),states=[['goalShopping',p.shopping.complete,hasProgress?p.shopping.done+'/'+p.shopping.total+' categorias':'—'],['goalBring',p.bringing>0,hasProgress?p.bringing+' '+(p.bringing===1?'item':'itens'):'—'],['goalRoute',p.route,hasProgress&&routeGoalReady?(p.route?'Confirmado':'Pendente'):'—'],['goalReview',p.review,hasProgress&&mapReviewReady?(review.total?review.done+'/'+review.total:'Sem sugestões'):'—']];const packing=syncPacking();
+function updateGoals(){if(pushTarget)queueMicrotask(pushOpenTarget);const hasProgress=confirmed||cachedGoals,review=reviewProgress(mapSuggestions,member),p=goalState(hasProgress?votes:{},hasProgress&&routeSuggested,hasProgress&&mapReviewReady&&review.complete),states=[['goalShopping',p.shopping.complete,hasProgress?p.shopping.done+'/'+p.shopping.total+' categorias':'—'],['goalBring',p.bringing>0,hasProgress?p.bringing+' '+(p.bringing===1?'item':'itens'):'—'],['goalRoute',p.route,hasProgress&&routeGoalReady?(p.route?'Confirmado':'Pendente'):'—'],['goalReview',p.review,hasProgress&&mapReviewReady?(review.total?review.done+'/'+review.total:'Sem sugestões'):'—']];const packing=syncPacking();
   if(packing){
     states.push(['goalPacking',packing.done,packing.done?'Concluído':packing.count+'/'+packing.rows.length+' revisados']);
     p.total+=Number(packing.done);
@@ -734,8 +831,8 @@ function failPending(err){if(!pending)return;const p=pending;pending=null;clearT
 function validOrigin(origin){try{const u=new URL(origin);return u.protocol==='https:'&&(u.hostname==='script.google.com'||u.hostname==='script.googleusercontent.com'||u.hostname.endsWith('.googleusercontent.com'));}catch{return false;}}
 function ensureReadBridge(timeout){if(ready&&peer)return Promise.resolve();if(bridgeWait)return bridgeWait.promise;endConnectionWait();if(bridge)bridge.remove();peer=null;peerOrigin='';ready=false;connecting=true;nonce=crypto.randomUUID();const token=nonce;let resolveWait,rejectWait;const promise=new Promise((resolve,reject)=>{resolveWait=resolve;rejectWait=reject;});bridgeWait={promise,resolve:resolveWait,reject:rejectWait,token};connectionTimer=setTimeout(()=>{if(bridgeWait?.token!==token)return;const wait=bridgeWait;bridgeWait=null;endConnectionWait();bridge?.remove();bridge=null;nonce='';wait.reject(Error('Tempo limite de conexão com a planilha.'));syncOperationLoading();},timeout);try{bridge=node('iframe');bridge.className='shopping-bridge';bridge.title='Conexão segura à planilha';bridge.src=endpoint+'?bridge='+encodeURIComponent(token);document.body.append(bridge);syncOperationLoading();}catch(e){const wait=bridgeWait;bridgeWait=null;endConnectionWait();nonce='';wait.reject(Error('Falha ao conectar à planilha.'));}return promise;}
 function connect(){return load(true);}
-window.addEventListener('message',e=>{const d=e.data;if(!configured||!validOrigin(e.origin)||!d||d.kind!=='el-shopping'||d.nonce!==nonce)return;if(d.type==='ready'&&!peer){peer=e.source;peerOrigin=e.origin;ready=true;const wait=bridgeWait;bridgeWait=null;endConnectionWait();wait?.resolve();syncOperationLoading();return;}if(e.source!==peer||e.origin!==peerOrigin||d.type!=='reply'||!pending||d.requestId!==pending.id)return;const p=pending;pending=null;clearTimeout(p.timer);if(!d.result?.ok)p.reject(Error(d.result?.error||'Falha ao consultar a planilha.'));else p.resolve(d.result);});
-function rpc(action,extra={},timeout=30000){return new Promise((resolve,reject)=>{if(!canWrite()&&!(member&&guestReadActions.has(action))&&!(canFinance()&&financeActions.has(action))&&action!=='expenseProfiles')return reject(Error('Perfil somente leitura.'));if(!peer||!ready)return reject(Error('Conexão ainda não disponível.'));if(pending)return reject(Error('Já existe uma operação em andamento.'));const id=++seq;pending={id,action,resolve,reject,timer:setTimeout(()=>failPending('Sem confirmação da planilha. Tente novamente.'),timeout)};syncOperationLoading();peer.postMessage({kind:'el-shopping-request',nonce,requestId:id,action,member,code:'',...extra},peerOrigin);});}
+window.addEventListener('message',e=>{const d=e.data;if(!configured||!validOrigin(e.origin)||!d||d.kind!=='el-shopping'||d.nonce!==nonce)return;if(d.type==='ready'&&!peer){peer=e.source;peerOrigin=e.origin;ready=true;pushPublic=d.pushKey||'';if(pushBell){pushRefresh();pushMaybeOffer();}const wait=bridgeWait;bridgeWait=null;endConnectionWait();wait?.resolve();syncOperationLoading();return;}if(e.source!==peer||e.origin!==peerOrigin||d.type!=='reply'||!pending||d.requestId!==pending.id)return;const p=pending;pending=null;clearTimeout(p.timer);if(!d.result?.ok)p.reject(Error(d.result?.error||'Falha ao consultar a planilha.'));else p.resolve(d.result);});
+function rpc(action,extra={},timeout=30000){return new Promise((resolve,reject)=>{if(!canWrite()&&!(member&&guestReadActions.has(action))&&!(canFinance()&&financeActions.has(action))&&!(member&&!isGuest()&&action==='pushSubscribe')&&action!=='expenseProfiles')return reject(Error('Perfil somente leitura.'));if(!peer||!ready)return reject(Error('Conexão ainda não disponível.'));if(pending)return reject(Error('Já existe uma operação em andamento.'));const id=++seq;pending={id,action,resolve,reject,timer:setTimeout(()=>failPending('Sem confirmação da planilha. Tente novamente.'),timeout)};syncOperationLoading();peer.postMessage({kind:'el-shopping-request',nonce,requestId:id,action,member,code:'',...extra},peerOrigin);});}
 async function load(interactive=true){
   if(!configured||!member||busy||pending)return;
   const initial=!confirmed,who=member,generation=loginGeneration;
@@ -1457,7 +1554,7 @@ function identify(){
   setIdentityProfileStatus('');$('shoppingCancel').hidden=!member;openIdentityDialog();void refreshIdentityProfiles();
 }
 $('shoppingCancel').onclick=()=>{if(member)dialog.close();};dialog.addEventListener('cancel',e=>{if(!member)e.preventDefault();});$('shoppingChange').onclick=identify;
-$('shoppingIdentify').addEventListener('submit',e=>{e.preventDefault();const next=document.querySelector('input[name="shoppingPerson"]:checked')?.value||'';if(busy)return;if(!people.includes(next)&&!identityExtraProfiles.includes(next)){setIdentityProfileStatus('Selecione seu nome.');return;}member=next;resetModuleCache();resetExpenseAccount();document.body.classList.toggle('guest-mode',!canWrite());$('goalRoute').querySelector('.goal-label').textContent=!canWrite()?'Ver sugestões':'Sugerir roteiro';$('goalReview').querySelector('.goal-label').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';$('reviewTitle').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';extraReady=false;extras=[game];routeSuggested=false;routeGoalReady=false;routeSearchReady=false;routeBarReady=false;mapReviewReady=false;mapSuggestions=[];lastMapSync=null;mapSyncError='';syncAuthFailed=false;reviewNotice='';rankingRows=[];rankingLastSync=null;rankingIssue='';outboxRows=[];outboxError='';window.ELSuggestions.set([]);mapPoint=null;nameInput.value=addressInput.value='';selectedPlace=null;placeResults=[];placeAttempt='';placeInput.value='';resetSuggestionType();renderPlaces();addAttempt=null;$('suggestName').value='';$('bringExtraName').value='';draft={};bringDraft={};saveId='';bringSaveId='';confirmed=false;votes=empty();order=[...purchaseItems];resetPurchaseAccordions();alert.hidden=true;banner.hidden=true;launch.classList.remove('needs-vote');$('shoppingIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;$('bringIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;dialog.close();render();renderBring();if(configured)void startMemberSync();if(openAfterIdentity){openAfterIdentity=false;openShopping();}if(expensesAfterIdentity){expensesAfterIdentity=false;openExpenses();}if(bringAfterIdentity){bringAfterIdentity=false;openBring();}if(routeAfterIdentity){routeAfterIdentity=false;openRouteGoal();}if(reviewAfterIdentity){reviewAfterIdentity=false;openReview(false);}if(rankingAfterIdentity){rankingAfterIdentity=false;openRanking(false);}if(!configured){say(isGuest()?'Prévia somente leitura: integração não implantada.':'Prévia: integração não implantada. As escolhas não serão enviadas.');}});
+$('shoppingIdentify').addEventListener('submit',e=>{e.preventDefault();const next=document.querySelector('input[name="shoppingPerson"]:checked')?.value||'';if(busy)return;if(!people.includes(next)&&!identityExtraProfiles.includes(next)){setIdentityProfileStatus('Selecione seu nome.');return;}member=next;resetModuleCache();resetExpenseAccount();document.body.classList.toggle('guest-mode',!canWrite());$('goalRoute').querySelector('.goal-label').textContent=!canWrite()?'Ver sugestões':'Sugerir roteiro';$('goalReview').querySelector('.goal-label').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';$('reviewTitle').textContent=!canWrite()?'Sugestões do grupo':'Avaliar sugestões';extraReady=false;extras=[game];routeSuggested=false;routeGoalReady=false;routeSearchReady=false;routeBarReady=false;mapReviewReady=false;mapSuggestions=[];lastMapSync=null;mapSyncError='';syncAuthFailed=false;reviewNotice='';rankingRows=[];rankingLastSync=null;rankingIssue='';outboxRows=[];outboxError='';window.ELSuggestions.set([]);mapPoint=null;nameInput.value=addressInput.value='';selectedPlace=null;placeResults=[];placeAttempt='';placeInput.value='';resetSuggestionType();renderPlaces();addAttempt=null;$('suggestName').value='';$('bringExtraName').value='';draft={};bringDraft={};saveId='';bringSaveId='';confirmed=false;votes=empty();order=[...purchaseItems];resetPurchaseAccordions();alert.hidden=true;banner.hidden=true;launch.classList.remove('needs-vote');$('shoppingIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;$('bringIdentity').textContent=isGuest()?'CONVIDADE · somente visualização':member;dialog.close();render();renderBring();if(configured){void startMemberSync();void pushLogin();}if(openAfterIdentity){openAfterIdentity=false;openShopping();}if(expensesAfterIdentity){expensesAfterIdentity=false;openExpenses();}if(bringAfterIdentity){bringAfterIdentity=false;openBring();}if(routeAfterIdentity){routeAfterIdentity=false;openRouteGoal();}if(reviewAfterIdentity){reviewAfterIdentity=false;openReview(false);}if(rankingAfterIdentity){rankingAfterIdentity=false;openRanking(false);}if(!configured){say(isGuest()?'Prévia somente leitura: integração não implantada.':'Prévia: integração não implantada. As escolhas não serão enviadas.');}});
 submit.onclick=save;retry.onclick=()=>{if(!busy&&ready&&confirmed&&Object.keys(draft).length){save();return;}syncAuthFailed=false;queueGoals(loginGeneration,0,true);};
 votes=empty();order=[...purchaseItems];render();renderBring();identify();
 })();
