@@ -384,19 +384,34 @@ const pushBell=$('pushBell'),pushPanel=$('pushPanel'),pushEnable=$('pushEnable')
 const pushSupported='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window&&window.isSecureContext;
 const iosHomeNeeded=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
 function pushStatus(text){pushNote.textContent=text;}
+const pushNeedsHome=()=>iosHomeNeeded&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches;
+const pushAsked=new Set();
+let pushActive='',pushFailed=false;
 function pushRefresh(){
   if(!pushBell||pushBusy)return;
-  pushEnable.disabled=true;
-  if(iosHomeNeeded&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){
-    pushStatus('No iPhone, abra no Safari, toque em Compartilhar → Adicionar à Tela de Início e abra o ícone Arraial para ativar os avisos.');return;
+  const steps=$('pushSteps');
+  if(steps)steps.hidden=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches;
+  $('pushLater').textContent='Depois';
+  pushEnable.hidden=false;pushEnable.disabled=true;
+  if(pushActive===member&&pushSupported&&Notification.permission==='granted'){
+    if(steps)steps.hidden=true;
+    pushEnable.hidden=true;$('pushLater').textContent='Fechar';
+    pushStatus('Avisos ativados para '+member+' neste aparelho.');return;
   }
-  if(!pushSupported){pushStatus('Este navegador não oferece Web Push. Use um navegador compatível.');return;}
-  if(Notification.permission==='denied'){pushStatus('As notificações estão bloqueadas. Libere os avisos nas configurações do aparelho ou navegador.');return;}
+  if(pushNeedsHome()){
+    pushEnable.disabled=false;
+    pushStatus(steps?.classList.contains('guiding')?'No Safari, confirme em Adicionar. Depois, abra Arraial pela Tela de Início e toque em Ativar.':'');return;
+  }
+  if(!pushSupported||pushFailed){pushStatus('Não foi possível iniciar as notificações neste navegador.');return;}
+  if(Notification.permission==='denied'){
+    pushEnable.disabled=false;
+    pushStatus('As notificações estão bloqueadas.');return;
+  }
   if(!pushRegistration||!ready||!pushPublic){
     pushStatus(ready&&!pushPublic?'Os avisos ainda aguardam a ativação pelo organizador.':'Conectando ao serviço de avisos…');return;
   }
   pushEnable.disabled=false;
-  pushStatus('Receba lembretes da mala, pagamentos, despesas e sugestões neste aparelho para o perfil '+member+'. Os avisos podem aparecer na tela bloqueada.');
+  pushStatus(steps&&!steps.hidden?'Você também pode tocar em Ativar agora, sem instalar.':'');
 }
 async function pushOwner(who){
   const c=await caches.open('arraial-push-v1'),url=new URL('push-owner',location.href);
@@ -410,30 +425,27 @@ async function pushOwner(who){
 }
 let pushOffer='';
 function pushMaybeOffer(){
-  if(!pushOffer||pushOffer!==member||!ready||!pushPublic||pushTarget||document.hidden||document.querySelector('dialog[open]'))return;
+  if(!pushOffer||pushOffer!==member||pushTarget||document.hidden||document.querySelector('dialog[open]'))return;
   pushOffer='';
-  try{
-    if(sessionStorage.getItem('askedPush:'+member))return;
-    sessionStorage.setItem('askedPush:'+member,'1');
-  }catch{}
-  pushPanel.showModal();
+  if(pushAsked.has(member)||pushActive===member)return;
+  pushAsked.add(member);pushRefresh();pushPanel.showModal();
 }
 async function pushLogin(){
   if(!pushBell||!member)return;
   const who=member;
-  pushOffer='';pushBell.hidden=false;pushBell.textContent='🔔';
-  if(pushSupported)try{
+  pushOffer='';pushActive='';pushFailed=false;$('pushSteps')?.classList.remove('guiding');pushBell.hidden=false;pushBell.textContent='🔔';
+  if(pushSupported&&!pushNeedsHome())try{
     const same=await pushOwner(who);
     const registered=await navigator.serviceWorker.register('./arraial-sw.js',{scope:'./'});
     pushRegistration=await navigator.serviceWorker.ready;
     if(member!==who)return;
     if(same&&await registered.pushManager.getSubscription()&&Notification.permission==='granted'){
-      pushBell.textContent='🔔 ✓';pushRefresh();return;
+      pushActive=who;pushBell.textContent='🔔 ✓';pushRefresh();return;
     }
-  }catch{pushStatus('Não foi possível iniciar os avisos neste navegador.');return;}
+  }catch{if(member===who)pushFailed=true;}
   if(member!==who)return;
   pushRefresh();
-  if(!pushSupported||Notification.permission!=='denied'){pushOffer=who;pushMaybeOffer();}
+  pushOffer=who;pushMaybeOffer();
 }
 function pushOpenTarget(){
   if(!pushTarget||!member||document.querySelector('dialog[open]'))return;
@@ -447,15 +459,26 @@ function pushOpenTarget(){
   else if(kind==='payment'||kind==='expense'){openExpenses();setExpenseView(kind==='expense'?'list':'debts');}
 }
 if(pushBell){
-  pushBell.onclick=()=>{pushRefresh();pushPanel.showModal();};
+  document.addEventListener('visibilitychange',pushMaybeOffer);
+  pushBell.onclick=()=>{pushAsked.add(member);pushRefresh();pushPanel.showModal();};
   $('pushLater').onclick=()=>pushPanel.close();
   pushEnable.onclick=async()=>{
-    if(pushBusy||!member||!pushPublic||!pushRegistration)return;
+    if(pushBusy||!member)return;
+    if(pushNeedsHome()){
+      const steps=$('pushSteps');steps?.classList.add('guiding');steps?.focus();
+      pushStatus('No Safari, confirme em Adicionar. Depois, abra Arraial pela Tela de Início e toque em Ativar.');
+      return;
+    }
+    if(!pushSupported)return;
+    if(Notification.permission==='denied'){
+      pushStatus('Libere as notificações deste site nas configurações do navegador ou do aparelho e recarregue a página.');return;
+    }
+    if(!pushPublic||!pushRegistration)return;
     const who=member,publicKey=pushPublic;
     pushBusy=true;pushEnable.disabled=true;
     try{
-      const permission=await Notification.requestPermission();
-      if(permission!=='granted'){pushStatus('Permissão não concedida. Você pode ativar os avisos depois.');return;}
+      const permission=Notification.permission==='granted'?'granted':await Notification.requestPermission();
+      if(permission!=='granted'){pushEnable.disabled=false;pushStatus('Permissão não concedida. Você pode ativar os avisos depois.');return;}
       pushStatus('Ativando avisos para '+who+'…');
       const bytes=Uint8Array.from(atob(publicKey.replace(/-/g,'+').replace(/_/g,'/')+'='),c=>c.charCodeAt(0));
       let sub=await pushRegistration.pushManager.getSubscription();
@@ -466,6 +489,7 @@ if(pushBell){
       const r=await rpc('pushSubscribe',{subscription:sub.toJSON()});
       if(!r.ok||member!==who)throw Error();
       const c=await caches.open('arraial-push-v1');await c.put(new URL('push-owner',location.href),new Response(who));
+      pushActive=who;pushEnable.hidden=true;if($('pushSteps'))$('pushSteps').hidden=true;
       pushStatus('Avisos ativados para '+who+' neste aparelho.');pushBell.textContent='🔔 ✓';
       $('pushLater').textContent='Fechar';
     }catch{pushStatus('Não foi possível ativar os avisos. Confira a conexão e tente novamente.');pushEnable.disabled=false;}
