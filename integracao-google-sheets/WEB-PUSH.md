@@ -4,8 +4,8 @@
 
 1. Faça uma cópia da versão atual. No projeto Entre Lagos do Google Apps Script, substitua o conteúdo de Código.gs pelo arquivo Code.gs desta pasta. As dependências já estão incorporadas.
 2. Na primeira instalação, gere um segredo no terminal local com `openssl rand -hex 32`. Em Configurações do projeto → Propriedades do script, adicione `PUSH_SEED` com os 64 caracteres gerados. Preserve as demais propriedades. Mantenha o segredo fora do GitHub, do HTML e da planilha. Não o substitua em atualizações.
-3. Salve e execute `instalarPush_` uma vez no editor com a conta proprietária. Autorize o acesso solicitado. Confira a propriedade pública PUSH_PUBLIC e o acionador de minuto para processarPush_. O instalador pode ser executado novamente sem duplicar o acionador da conta.
-4. Em Implantar → Gerenciar implantações, edite a implantação existente, escolha Nova versão e implante mantendo a URL e as permissões atuais.
+3. Crie um arquivo de script chamado `Instalacao` no editor e cole o conteúdo de [Instalacao.gs](./Instalacao.gs). Salve, selecione `ativarNotificacoes` e clique em Executar com a conta proprietária. Autorize o acesso solicitado. Confira a propriedade pública PUSH_PUBLIC e o acionador de minuto para processarPush_. O instalador pode ser executado novamente sem duplicar o acionador da conta.
+4. Se o projeto já foi publicado com o Code.gs da versão 1.90, pule esta etapa. O arquivo Instalacao.gs serve apenas para o editor. Caso contrário, remova o arquivo Instalacao.gs após a execução. Em Implantar → Gerenciar implantações, edite a implantação existente, escolha Nova versão e implante mantendo a URL e as permissões atuais.
 5. Reabra o site. No iPhone com iOS 16.4 ou mais recente, use Safari → Compartilhar → Adicionar à Tela de Início e abra o ícone. Selecione o perfil e use o sino sobre os objetivos. Autorize os avisos neste dispositivo. Se trocar de pessoa, volte a ativar para o novo perfil.
 
 ## Comportamento
