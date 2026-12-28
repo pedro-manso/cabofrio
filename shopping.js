@@ -377,7 +377,115 @@ for(const item of entries){const row=node('div',undefined,'shopping-item');row.d
 const tally=node('span',undefined,'shopping-tally'),v=votes[item.id]||{yes:0,no:0};tally.setAttribute('aria-label',v.yes+' votos Quero, '+v.no+' votos Não quero');function badge(val,positive){const badge=node('span',undefined,positive?'yes':'no'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','2');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');svg.setAttribute('aria-hidden','true');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3Zm0 0 5-8c2 0 3 1 3 3l-1 5h5a2 2 0 0 1 2 2l-2 7a2 2 0 0 1-2 2H7');if(!positive)path.setAttribute('transform','rotate(180 12 12)');svg.append(path);badge.append(svg,node('span',String(val)));badge.title=val+(positive?' votos Quero registrados':' votos Não quero registrados');return badge;}tally.append(badge(v.yes,true),badge(v.no,false));row.append(tally,controls);group.append(row);}list.append(group);}scroll.scrollTop=top;updateControls();}
 function reviewProgress(rows,who){const others=rows.filter(s=>s.author!==who),done=others.filter(s=>typeof s.own==='boolean').length;return {done,total:others.length,complete:others.length>0&&done===others.length};}
 function goalState(data,routeDone,reviewDone=false){const shopping=categoryProgress(data),bringing=allBring().filter(x=>data[x.id]?.own===true).length;return {shopping,bringing,route:routeDone===true,review:reviewDone===true,total:Number(shopping.complete)+Number(bringing>0)+Number(routeDone===true)+Number(reviewDone===true)};}
-function updateGoals(){const hasProgress=confirmed||cachedGoals,review=reviewProgress(mapSuggestions,member),p=goalState(hasProgress?votes:{},hasProgress&&routeSuggested,hasProgress&&mapReviewReady&&review.complete),states=[['goalShopping',p.shopping.complete,hasProgress?p.shopping.done+'/'+p.shopping.total+' categorias':'—'],['goalBring',p.bringing>0,hasProgress?p.bringing+' '+(p.bringing===1?'item':'itens'):'—'],['goalRoute',p.route,hasProgress&&routeGoalReady?(p.route?'Confirmado':'Pendente'):'—'],['goalReview',p.review,hasProgress&&mapReviewReady?(review.total?review.done+'/'+review.total:'Sem sugestões'):'—']];for(const [id,done,label] of states){const btn=$(id);btn.classList.toggle('goal-complete',done);$(id+'Progress').textContent=label;btn.setAttribute('aria-label',btn.querySelector('.goal-label').textContent+': '+(done?'concluído':'pendente'));}$('goalTotal').textContent=hasProgress?p.total+'/4':'—/4';const therm=$('goalThermometer');therm.style.setProperty('--goal-fill',(p.total/4*100)+'%');therm.classList.toggle('has-progress',p.total>0);$('goalTrack').setAttribute('aria-valuenow',String(p.total));$('goalTrack').setAttribute('aria-valuetext',p.total+' de 4 objetivos concluídos');updatePlaceControls();}
+
+const packingTrip='2026-12-30',packingStart='2026-12-28';
+const packingClock=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'});
+const packingMemory=new Map(),packingPrompted=new Set();
+let packingOwner='',packingRenderKey='';
+function packingState(){
+  if(!$('goalPacking')||!member||!canWrite()||!(confirmed||cachedGoals))return null;
+  const today=packingClock.format(new Date());
+  if(today<packingStart)return null;
+  const rows=allBring().filter(x=>votes[x.id]?.own===true).map(x=>({id:x.id,name:x.name,qty:bringConfirmedQty(x.id)}));
+  if(!rows.length)return null;
+  const key='entreLagos.packing.'+packingTrip+'.'+member;
+  let data=packingMemory.get(key);
+  if(!data){
+    try{data=JSON.parse(localStorage.getItem(key));}catch{}
+    if(!data||typeof data.choices!=='object'||!data.choices)data={choices:{}};
+    packingMemory.set(key,data);
+  }
+  for(const row of rows){
+    row.key=JSON.stringify([row.id,row.qty,row.name]);
+    row.choice=data.choices[row.key]||'';
+  }
+  const count=rows.filter(r=>r.choice).length;
+  const signature=JSON.stringify(rows.map(r=>[r.key,r.choice]).sort());
+  return {today,key,rows,data,count,signature,done:count>0&&data.shared===signature};
+}
+function savePacking(state){
+  try{localStorage.setItem(state.key,JSON.stringify(state.data));}catch{}
+}
+function packingMessage(rows){
+  const sections=[];
+  for(const [choice,title] of [['yes','Já separei o que vou levar pra viagem:'],['no','Não vou levar:']]){
+    const lines=rows.filter(r=>r.choice===choice).map(r=>'- '+r.name.replace(/\s+/g,' ').trim()+' - '+r.qty);
+    if(lines.length)sections.push('*'+title+'*\n'+lines.join('\n'));
+  }
+  return sections.join('\n\n');
+}
+function paintPacking(state){
+  const root=$('packingRows'),key=JSON.stringify(state.rows.map(r=>r.key));
+  if(key!==packingRenderKey){
+    packingRenderKey=key;root.replaceChildren();
+    for(const row of state.rows){
+      const block=node('div',undefined,'pack-row'),label=node('strong',row.name,'pack-name'),options=node('div',undefined,'pack-choices');
+      label.append(node('span','× '+row.qty));
+      options.setAttribute('role','group');options.setAttribute('aria-label',row.name);
+      for(const [choice,title] of [['yes','✓ Já separei'],['no','✕ Não vou levar']]){
+        const button=node('button',title);button.type='button';button.dataset.choice=choice;
+        button.onclick=()=>{
+          const current=packingState();
+          if(!current||current.key!==packingOwner||!current.rows.some(r=>r.key===row.key))return;
+          const choices=current.data.choices;
+          choices[row.key]=choices[row.key]===choice?'':choice;
+          current.data.shared='';savePacking(current);updateGoals();
+        };
+        options.append(button);
+      }
+      block.append(label,options);root.append(block);
+    }
+  }
+  state.rows.forEach((row,i)=>{
+    for(const button of root.children[i].querySelectorAll('button'))button.setAttribute('aria-pressed',String(row.choice===button.dataset.choice));
+  });
+  $('packingShare').disabled=!state.count;
+  $('packingHint').textContent=state.count?state.count+' de '+state.rows.length+' revisados. Escolha o grupo no WhatsApp.':'Marque pelo menos um item para avisar a galera.';
+}
+function syncPacking(){
+  const goal=$('goalPacking');if(!goal)return null;
+  const state=packingState(),prompt=$('packingPrompt'),list=$('packingList');
+  goal.hidden=!state;
+  if(state?.key!==packingOwner){
+    if(prompt.open)prompt.close();if(list.open)list.close();
+    packingOwner=state?.key||'';packingRenderKey='';
+  }
+  if(!state)return null;
+  if(list.open)paintPacking(state);
+  if(state.today===packingTrip&&!state.done&&!packingPrompted.has(state.key)&&!document.hidden&&!document.querySelector('dialog[open]')){
+    packingPrompted.add(state.key);prompt.showModal();
+  }
+  return state;
+}
+if($('goalPacking')){
+  $('packingLater').onclick=()=>$('packingPrompt').close();
+  $('packingClose').onclick=()=>$('packingList').close();
+  $('goalPacking').onclick=$('packingView').onclick=()=>{
+    const state=packingState();if(!state)return;
+    $('packingPrompt').close();packingPrompted.add(state.key);
+    paintPacking(state);$('packingList').showModal();
+  };
+  $('packingShare').onclick=()=>{
+    const state=packingState();
+    if(!state?.count||state.key!==packingOwner)return;
+    const url='https://wa.me/?text='+encodeURIComponent(packingMessage(state.rows));
+    window.location.assign(url);
+    state.data.shared=state.signature;savePacking(state);updateGoals();
+  };
+  const refreshPacking=()=>{if(!document.hidden)updateGoals();};
+  document.addEventListener('close',()=>setTimeout(refreshPacking,0),true);
+  document.addEventListener('visibilitychange',refreshPacking);
+  setInterval(refreshPacking,60000);
+}
+
+function updateGoals(){const hasProgress=confirmed||cachedGoals,review=reviewProgress(mapSuggestions,member),p=goalState(hasProgress?votes:{},hasProgress&&routeSuggested,hasProgress&&mapReviewReady&&review.complete),states=[['goalShopping',p.shopping.complete,hasProgress?p.shopping.done+'/'+p.shopping.total+' categorias':'—'],['goalBring',p.bringing>0,hasProgress?p.bringing+' '+(p.bringing===1?'item':'itens'):'—'],['goalRoute',p.route,hasProgress&&routeGoalReady?(p.route?'Confirmado':'Pendente'):'—'],['goalReview',p.review,hasProgress&&mapReviewReady?(review.total?review.done+'/'+review.total:'Sem sugestões'):'—']];const packing=syncPacking();
+  if(packing){
+    states.push(['goalPacking',packing.done,packing.done?'Concluído':packing.count+'/'+packing.rows.length+' revisados']);
+    p.total+=Number(packing.done);
+  }
+  const max=states.length;
+  $('goalTrack').setAttribute('aria-valuemax',String(max));
+  for(const [id,done,label] of states){const btn=$(id);btn.classList.toggle('goal-complete',done);$(id+'Progress').textContent=label;btn.setAttribute('aria-label',btn.querySelector('.goal-label').textContent+': '+(done?'concluído':'pendente'));}$('goalTotal').textContent=(hasProgress?p.total:'—')+'/'+max;const therm=$('goalThermometer');therm.style.setProperty('--goal-fill',(p.total/max*100)+'%');therm.classList.toggle('has-progress',p.total>0);$('goalTrack').setAttribute('aria-valuenow',String(p.total));$('goalTrack').setAttribute('aria-valuetext',p.total+' de '+max+' objetivos concluídos');updatePlaceControls();}
 function openRouteGoal(){if(!member){routeAfterIdentity=true;identify();return;}if(!canWrite()){openReview(true);return;}updateGoals();routeGoalStatus.textContent=routeHint();if(!routeGoalPanel.open)openContentModal(routeGoalPanel);if(!routeGoalReady||Date.now()-(syncTimes.get('map')||0)>30000)queueMapBackground(loginGeneration,0);}
 $('goalShopping').onclick=openShopping;$('goalBring').onclick=openBring;$('goalRoute').onclick=openRouteGoal;$('routeGoalClose').onclick=()=>routeGoalPanel.close();
 const placeForm=$('placeSearchForm'),placeInput=$('placeQuery'),placeSearchBtn=$('placeSearchBtn'),placeList=$('placeResults'),reviewPanel=$('reviewPanel'),reviewList=$('reviewList'),reviewStatus=$('reviewStatus'),pickBtn=$('pickSuggestionPoint');
